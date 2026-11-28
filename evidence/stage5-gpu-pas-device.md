@@ -10882,3 +10882,30 @@ TYPE=0）：
    **PDC/RSCC（RPMh 电源域序列）**：上游 `a6xx_gmu_rpmh_init` 在 `a6xx_gmu_fw_start` 之前用
    `0x0b280000`（PDC）与 `0x0b480000`（PDC seq）两个窗口写了整套 TCS/序列内存，我们一轮都没做过。
    R364 照抄这套序列再 INIT。
+
+## 一百七十四、R364：RSCC 寄存器可写可读，PDC 窗口一写就死
+
+把上游 `a6xx_gmu_rpmh_init` 整段照抄进探针（RSCC 在 GMU mmio + 0x23000；PDC 在 `0x0b280000`，
+PDC seq 在 `0x0b480000`），三键都发布 PA 并写 `HFI_CTRL_INIT`：
+
+| 键 | PDC/RSCC | 结果 |
+|---|---|---|
+| 433 | RSCC + PDC（TCS1/TCS3 + SEQ_MEM + ENABLE_PDC） | **死**（窗口只有 GPUCC/stage2 两行，无 `gmu433*`） |
+| 434 | 只写 RSCC（PDC 完全不碰） | **活**，14 行全出 |
+| 435 | 都不写（对照） | **活**，14 行全出，`fsr=00000402 far=282fd000` |
+
+434 的 PDC 行：`gmu434n=hfi37_pdc mode=434 pdcmode=1 rsc=01010006 ack=00000001 busy=00000001 en=00000000`
+435（对照）：`pdcmode=0 rsc=00000000 ack=00000000 busy=00000000 en=00000000`
+
+判决：
+
+1. **RSCC 段是安全的**（434 活），而且状态寄存器有反应：`RSC_STATUS0_DRV0 = 0x01010006`（bit16 已置，
+   与 `a6xx_rpmh_stop` 的轮询条件一致），但 `GMU_RSCC_CONTROL_ACK = 1`（bit1 未置）、
+   `RSCC_SEQ_BUSY_DRV0 = 1` ⇒ **RSC 序列没有真正启动**（上游这一步会报 "GPU RSC sequence stuck while
+   waking up the GPU"）。这很可能就是「电源域从未真正点亮」的直接证据。
+2. **PDC 窗口是雷区**：433 一写 `0x0b280000` 的 TCS/SEQ_MEM/ENABLE_PDC 就整机死，连日志都来不及落盘。
+   两种解释：要么这个 PDC 块本身没上电/没时钟（写它造成 NoC 挂死），要么 `ENABLE_PDC` 触发了一条
+   没有配套 RPMh 资源的状态机。
+3. 结合 R363：现在的完整因果链是「INIT → CM3 读 HFI 表 → S1 拒绝（PA 发布）→ CM3_FAULT」；一旦读成功
+   （IOVA / BYPASS），CM3 继续往下走并碰上一块没点亮的硬件 → 整机挂。R365 要做的就是**把 PDC 窗口
+   拆开写**，先判断「读它」是否安全，再判断「哪一笔写」是杀手。
