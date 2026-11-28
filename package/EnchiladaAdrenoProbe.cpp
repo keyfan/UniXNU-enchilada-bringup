@@ -3041,398 +3041,395 @@ extern "C" void enchilada_adreno_poll(void) {
         }
     }
     {
-        unsigned hfi35 = 0u;
-        if (PE_parse_boot_argn ("enchilada-hfi35", &hfi35, sizeof hfi35) && hfi35 >= 427u && hfi35 <= 429u) {
-            static uintptr_t s427Win = 0u;
-            static uintptr_t s427Gmu = 0u;
-            static uintptr_t s427Smmu = 0u;
-            static uint8_t s427Blob[10u * 4096u] __attribute__((aligned(4096)));
-            char r427Row[560];
-            const unsigned mode427 = hfi35;
-            const int atExtra427 = (mode427 != 429u) ? 1 : 0;
-            const int pubIova427 = 0;   /* all keys publish the physical address */
-const int aliasWide427 = 0;
-            const int initOn427 = 1;
-            const int fullInit427 = 0;
-            const int maskAll427 = 0;
-            const int walkOff427 = 0;
-            const int zeroTable427 = 0;
-            const int clkMode427 = 0;
-            const uint32_t pollMax427 = 200u;
-            if (s427Win == 0u) s427Win = (uintptr_t) armcpu_map_physical (ADRENO_DOMAIN_GPUCC_BASE, ADRENO_DOMAIN_GPUCC_SIZE);
-            if (s427Gmu == 0u) s427Gmu = (uintptr_t) armcpu_map_physical (ADRENO_BOARD_GMU_BASE, ADRENO_BOARD_GMU_SIZE);
-            if (s427Win == 0u || s427Gmu == 0u || !kAdrenoGmuBlobPresent || !(&ml_static_vtop)) {
-                snprintf (r427Row, sizeof r427Row, "gmu%ua=hfi35 ok=0 mode=%u reason=no-window-blob-or-vtop",
-                          (unsigned) mode427, (unsigned) mode427);
-                IOLog ("enchilada-adreno: %s\n", r427Row);
+        unsigned hfi36 = 0u;
+        if (PE_parse_boot_argn ("enchilada-hfi36", &hfi36, sizeof hfi36) && hfi36 >= 430u && hfi36 <= 432u) {
+            static uintptr_t s430Win = 0u;
+            static uintptr_t s430Gmu = 0u;
+            static uintptr_t s430Smmu = 0u;
+            static uint8_t s430Blob[10u * 4096u] __attribute__((aligned(4096)));
+            char r430Row[560];
+            const unsigned mode430 = hfi36;
+            const int fullInitCtl430 = (mode430 == 431u) ? 1 : 0;
+            const int pubIova430 = 0;   /* all keys publish the physical address */
+const int s2crType430 = (mode430 == 432u) ? 0 : 1;
+            const int initOn430 = 1;
+            const int fullInit430 = fullInitCtl430;
+            const int maskAll430 = 0;
+            const int walkOff430 = 0;
+            const int zeroTable430 = 0;
+            const int clkMode430 = 0;
+            const uint32_t pollMax430 = 200u;
+            if (s430Win == 0u) s430Win = (uintptr_t) armcpu_map_physical (ADRENO_DOMAIN_GPUCC_BASE, ADRENO_DOMAIN_GPUCC_SIZE);
+            if (s430Gmu == 0u) s430Gmu = (uintptr_t) armcpu_map_physical (ADRENO_BOARD_GMU_BASE, ADRENO_BOARD_GMU_SIZE);
+            if (s430Win == 0u || s430Gmu == 0u || !kAdrenoGmuBlobPresent || !(&ml_static_vtop)) {
+                snprintf (r430Row, sizeof r430Row, "gmu%ua=hfi36 ok=0 mode=%u reason=no-window-blob-or-vtop",
+                          (unsigned) mode430, (unsigned) mode430);
+                IOLog ("enchilada-adreno: %s\n", r430Row);
                 gDone = true;
                 return;
             }
-            volatile uint32_t *w427 = (volatile uint32_t *) s427Win;
-            volatile uint32_t *g427 = (volatile uint32_t *) s427Gmu;
-            if (clkMode427 != 0) w427[0x1098u / 4u] = (w427[0x1098u / 4u] | 0x00000f0fu);
-            if (clkMode427 != 2) w427[0x1098u / 4u] = (w427[0x1098u / 4u] | 1u);
-            w427[0x109cu / 4u] = (w427[0x109cu / 4u] | 1u);
+            volatile uint32_t *w430 = (volatile uint32_t *) s430Win;
+            volatile uint32_t *g430 = (volatile uint32_t *) s430Gmu;
+            if (clkMode430 != 0) w430[0x1098u / 4u] = (w430[0x1098u / 4u] | 0x00000f0fu);
+            if (clkMode430 != 2) w430[0x1098u / 4u] = (w430[0x1098u / 4u] | 1u);
+            w430[0x109cu / 4u] = (w430[0x109cu / 4u] | 1u);
             __asm__ volatile ("dsb sy" ::: "memory");
             IODelay (2u);
-            w427[0x106cu / 4u] = (w427[0x106cu / 4u] & ~1u);
+            w430[0x106cu / 4u] = (w430[0x106cu / 4u] & ~1u);
             __asm__ volatile ("dsb sy" ::: "memory");
             for (uint32_t i = 0u; i < 2000u; ++i) {
-                if ((w427[0x1540u / 4u] >> 31) & 1u) break;
+                if ((w430[0x1540u / 4u] >> 31) & 1u) break;
                 IODelay (1u);
             }
-            const uint32_t cx427 = rd32 (s427Win, kCxOffset);
-            const int cxOn427 = adreno_domain_cx_is_on (cx427);
-            const uint32_t clkCxgmu427 = w427[0x1098u / 4u];
-            const uint32_t clkCxo427 = w427[0x109cu / 4u];
-            if (s427Smmu == 0u && cxOn427) s427Smmu = (uintptr_t) armcpu_map_physical (ADRENO_BOARD_KGSL_SMMU_BASE, ADRENO_BOARD_KGSL_SMMU_SIZE);
-            struct adreno_install_geo geo427 = {};
-            const uint32_t id1_427 = (s427Smmu != 0u) ? rd32 (s427Smmu, 0x24u) : 0u;
-            const uint32_t geom427 = (s427Smmu != 0u) ? adreno_install_cb_geometry (id1_427, &geo427) : 1u;
-            snprintf (r427Row, sizeof r427Row,
-                      "gmu%ua=hfi35_setup mode=%u cx=%08x cx_on=%d geom=%u pgshift=%u cb_base=%04x numcb=%u smmu=%d sid5=%d fullinit=%d pubiova=%d maskall=%d initon=%d walkoff=%d zerotbl=%d clkmode=%d pollmax=%u",
-                      (unsigned) mode427, (unsigned) mode427, (unsigned) cx427, cxOn427, (unsigned) geom427,
-                      (unsigned) geo427.pgshift, (unsigned) geo427.cb_base, (unsigned) geo427.num_context_banks,
-                      (s427Smmu != 0u) ? 1 : 0, atExtra427, fullInit427, pubIova427, maskAll427, initOn427, walkOff427, zeroTable427, clkMode427, (unsigned) pollMax427);
-            IOLog ("enchilada-adreno: %s\n", r427Row);
-            snprintf (r427Row, sizeof r427Row,
-                      "gmu%um=hfi35_clk mode=%u clkmode=%d cxgmu=%08x cxo=%08x cxgdscr=%08x",
-                      (unsigned) mode427, (unsigned) mode427, clkMode427, (unsigned) clkCxgmu427,
-                      (unsigned) clkCxo427, (unsigned) rd32 (s427Win, 0x106cu));
-            IOLog ("enchilada-adreno: %s\n", r427Row);
-            if (cxOn427 == 0) { IOLog ("enchilada-adreno: gmu%ub=hfi35 refused-cx-down\n", (unsigned) mode427); gDone = true; return; }
-            if (s427Smmu == 0u) { IOLog ("enchilada-adreno: gmu%ub=hfi35 refused-no-smmu-window\n", (unsigned) mode427); gDone = true; return; }
-            if (geom427 != 0u) { IOLog ("enchilada-adreno: gmu%ub=hfi35 refused-geometry\n", (unsigned) mode427); gDone = true; return; }
-            const uint32_t cbndx427 = 0u;
-            const uint32_t cbBase427 = geo427.cb_base + (cbndx427 << geo427.pgshift);
-            const uint64_t tblPa427 = (uint64_t) ml_static_vtop ((uintptr_t) &s427Blob[0]);
-            const uint64_t paBase427 = tblPa427 & ~((uint64_t) 0x1fffffull);
-            const uint64_t off427 = tblPa427 & (uint64_t) 0x1fffffull;
-            const uint64_t aliasBase427 = paBase427 & (uint64_t) 0x7fffffffull;
-            const uint64_t iovaBlock427 = (uint64_t) 0x60000000ull;
-            const uint64_t iovaTbl427 = iovaBlock427 + off427;
-            const uint64_t pubAddr427 = (pubIova427 != 0) ? iovaTbl427 : tblPa427;
-            const unsigned iovaLeaves427 = 1u;
-            volatile uint32_t *t427 = (volatile uint32_t *) &s427Blob[0];
-            for (uint32_t i = 0u; i < (uint32_t) ((ADRENO_HFI_V1_SHARED_BYTES + ADRENO_HFI_V1_PAGE_BYTES) / 4u); ++i) t427[i] = 0u;
-            t427[1] = ADRENO_HFI_V1_TABLE_SIZE_BYTES;
-            t427[2] = ADRENO_HFI_V1_QHDR0_OFFSET_WORDS;
-            t427[3] = ADRENO_HFI_V1_QHDR_SIZE_WORDS;
-            t427[4] = ADRENO_HFI_V1_QUEUE_COUNT;
-            t427[5] = ADRENO_HFI_V1_QUEUE_COUNT;
+            const uint32_t cx430 = rd32 (s430Win, kCxOffset);
+            const int cxOn430 = adreno_domain_cx_is_on (cx430);
+            const uint32_t clkCxgmu430 = w430[0x1098u / 4u];
+            const uint32_t clkCxo430 = w430[0x109cu / 4u];
+            if (s430Smmu == 0u && cxOn430) s430Smmu = (uintptr_t) armcpu_map_physical (ADRENO_BOARD_KGSL_SMMU_BASE, ADRENO_BOARD_KGSL_SMMU_SIZE);
+            struct adreno_install_geo geo430 = {};
+            const uint32_t id1_430 = (s430Smmu != 0u) ? rd32 (s430Smmu, 0x24u) : 0u;
+            const uint32_t geom430 = (s430Smmu != 0u) ? adreno_install_cb_geometry (id1_430, &geo430) : 1u;
+            snprintf (r430Row, sizeof r430Row,
+                      "gmu%ua=hfi36_setup mode=%u cx=%08x cx_on=%d geom=%u pgshift=%u cb_base=%04x numcb=%u smmu=%d sid5=%d fullinit=%d pubiova=%d maskall=%d initon=%d walkoff=%d zerotbl=%d clkmode=%d pollmax=%u",
+                      (unsigned) mode430, (unsigned) mode430, (unsigned) cx430, cxOn430, (unsigned) geom430,
+                      (unsigned) geo430.pgshift, (unsigned) geo430.cb_base, (unsigned) geo430.num_context_banks,
+                      (s430Smmu != 0u) ? 1 : 0, s2crType430, fullInit430, pubIova430, maskAll430, initOn430, walkOff430, zeroTable430, clkMode430, (unsigned) pollMax430);
+            IOLog ("enchilada-adreno: %s\n", r430Row);
+            snprintf (r430Row, sizeof r430Row,
+                      "gmu%um=hfi36_clk mode=%u clkmode=%d cxgmu=%08x cxo=%08x cxgdscr=%08x",
+                      (unsigned) mode430, (unsigned) mode430, clkMode430, (unsigned) clkCxgmu430,
+                      (unsigned) clkCxo430, (unsigned) rd32 (s430Win, 0x106cu));
+            IOLog ("enchilada-adreno: %s\n", r430Row);
+            if (cxOn430 == 0) { IOLog ("enchilada-adreno: gmu%ub=hfi36 refused-cx-down\n", (unsigned) mode430); gDone = true; return; }
+            if (s430Smmu == 0u) { IOLog ("enchilada-adreno: gmu%ub=hfi36 refused-no-smmu-window\n", (unsigned) mode430); gDone = true; return; }
+            if (geom430 != 0u) { IOLog ("enchilada-adreno: gmu%ub=hfi36 refused-geometry\n", (unsigned) mode430); gDone = true; return; }
+            const uint32_t cbndx430 = 0u;
+            const uint32_t cbBase430 = geo430.cb_base + (cbndx430 << geo430.pgshift);
+            const uint64_t tblPa430 = (uint64_t) ml_static_vtop ((uintptr_t) &s430Blob[0]);
+            const uint64_t paBase430 = tblPa430 & ~((uint64_t) 0x1fffffull);
+            const uint64_t off430 = tblPa430 & (uint64_t) 0x1fffffull;
+            const uint64_t aliasBase430 = paBase430 & (uint64_t) 0x7fffffffull;
+            const uint64_t iovaBlock430 = (uint64_t) 0x60000000ull;
+            const uint64_t iovaTbl430 = iovaBlock430 + off430;
+            const uint64_t pubAddr430 = (pubIova430 != 0) ? iovaTbl430 : tblPa430;
+            const unsigned iovaLeaves430 = 1u;
+            volatile uint32_t *t430 = (volatile uint32_t *) &s430Blob[0];
+            for (uint32_t i = 0u; i < (uint32_t) ((ADRENO_HFI_V1_SHARED_BYTES + ADRENO_HFI_V1_PAGE_BYTES) / 4u); ++i) t430[i] = 0u;
+            t430[1] = ADRENO_HFI_V1_TABLE_SIZE_BYTES;
+            t430[2] = ADRENO_HFI_V1_QHDR0_OFFSET_WORDS;
+            t430[3] = ADRENO_HFI_V1_QHDR_SIZE_WORDS;
+            t430[4] = ADRENO_HFI_V1_QUEUE_COUNT;
+            t430[5] = ADRENO_HFI_V1_QUEUE_COUNT;
             for (uint32_t qi = 0u; qi < ADRENO_HFI_V1_QUEUE_COUNT; ++qi) {
                 const uint32_t id = (qi == 0u) ? ADRENO_HFI_V1_CMD_QUEUE_ID : ADRENO_HFI_V1_RESP_QUEUE_ID;
-                volatile uint32_t *qh = t427 + ADRENO_HFI_V1_QHDR0_OFFSET_WORDS + qi * ADRENO_HFI_V1_QHDR_SIZE_WORDS;
+                volatile uint32_t *qh = t430 + ADRENO_HFI_V1_QHDR0_OFFSET_WORDS + qi * ADRENO_HFI_V1_QHDR_SIZE_WORDS;
                 qh[0] = 1u;
-                qh[1] = (uint32_t) (pubAddr427 + (uint64_t) (qi + 1u) * (uint64_t) ADRENO_HFI_V1_PAGE_BYTES);
+                qh[1] = (uint32_t) (pubAddr430 + (uint64_t) (qi + 1u) * (uint64_t) ADRENO_HFI_V1_PAGE_BYTES);
                 qh[2] = ADRENO_HFI_V1_QUEUE_TYPE (id);
                 qh[3] = ADRENO_HFI_V1_QUEUE_WORDS;
                 qh[6] = 1u; qh[7] = 1u; qh[8] = 1u;
                 qh[10] = 0u; qh[11] = 0u;
             }
             __asm__ volatile ("dsb sy" ::: "memory");
-            struct adreno_lpae_geo l427 = {};
-            adreno_lpae_geometry ((uint32_t) 48u, (uint32_t) 12u, &l427);
-            const uint64_t prot427 = (uint64_t) (kAdrenoLpaePteValid | kAdrenoLpaePteAf);
-            const uint32_t l0Pa427 = adreno_lpae_lvl_idx (paBase427, 0u, &l427);
-            const uint32_t l1Pa427 = adreno_lpae_lvl_idx (paBase427, 1u, &l427);
-            const uint32_t l2Pa427 = adreno_lpae_lvl_idx (paBase427, 2u, &l427);
-            const uint32_t l0Al427 = adreno_lpae_lvl_idx (aliasBase427, 0u, &l427);
-            const uint32_t l1Al427 = adreno_lpae_lvl_idx (aliasBase427, 1u, &l427);
-            const uint32_t l2Al427 = adreno_lpae_lvl_idx (aliasBase427, 2u, &l427);
-            const uint32_t l0Io427 = adreno_lpae_lvl_idx (iovaBlock427, 0u, &l427);
-            const uint32_t l1Io427 = adreno_lpae_lvl_idx (iovaBlock427, 1u, &l427);
-            const uint32_t l2Io427 = adreno_lpae_lvl_idx (iovaBlock427, 2u, &l427);
-            const uint64_t paRoot427 = tblPa427 + (uint64_t) (4u * 4096u);
-            const uint64_t paL1_427 = tblPa427 + (uint64_t) (5u * 4096u);
-            const uint64_t paL2a427 = tblPa427 + (uint64_t) (6u * 4096u);
-            const uint64_t paL2b427 = tblPa427 + (uint64_t) (7u * 4096u);
-            const uint64_t paL2c427 = tblPa427 + (uint64_t) (8u * 4096u);
-            volatile uint64_t *tbl427 = (volatile uint64_t *) &s427Blob[4u * 4096u];
-            for (uint32_t i = 0u; i < 6u * 512u; ++i) tbl427[i] = 0ull;
-            volatile uint64_t *l1_427 = (volatile uint64_t *) &s427Blob[5u * 4096u];
-            volatile uint64_t *l2a427 = (volatile uint64_t *) &s427Blob[6u * 4096u];
-            volatile uint64_t *l2b427 = (volatile uint64_t *) &s427Blob[7u * 4096u];
-            volatile uint64_t *l2c427 = (volatile uint64_t *) &s427Blob[8u * 4096u];
-            tbl427[l0Pa427] = adreno_lpae_table_pte (paL1_427);
-            if (l0Al427 == l0Pa427) tbl427[l0Io427] = tbl427[l0Pa427];
-            else tbl427[l0Io427] = adreno_lpae_table_pte (paL1_427);
-            l1_427[l1Pa427] = adreno_lpae_table_pte (paL2a427);
-            l2a427[l2Pa427] = adreno_lpae_leaf_pte ((uint32_t) prot427, 2u, paBase427);
-            if (l1Al427 != l1Pa427) {
-                l1_427[l1Al427] = adreno_lpae_table_pte (paL2b427);
-                l2b427[l2Al427] = adreno_lpae_leaf_pte ((uint32_t) prot427, 2u, paBase427);
-                if (aliasWide427 != 0) {
-                    l2b427[l2Al427 + 1u] = adreno_lpae_leaf_pte ((uint32_t) prot427, 2u, paBase427 + (uint64_t) 0x200000ull);
-                    l2b427[l2Al427 + 2u] = adreno_lpae_leaf_pte ((uint32_t) prot427, 2u, paBase427 + (uint64_t) 0x400000ull);
-                    l2b427[l2Al427 + 3u] = adreno_lpae_leaf_pte ((uint32_t) prot427, 2u, paBase427 + (uint64_t) 0x600000ull);
+            struct adreno_lpae_geo l430 = {};
+            adreno_lpae_geometry ((uint32_t) 48u, (uint32_t) 12u, &l430);
+            const uint64_t prot430 = (uint64_t) (kAdrenoLpaePteValid | kAdrenoLpaePteAf);
+            const uint32_t l0Pa430 = adreno_lpae_lvl_idx (paBase430, 0u, &l430);
+            const uint32_t l1Pa430 = adreno_lpae_lvl_idx (paBase430, 1u, &l430);
+            const uint32_t l2Pa430 = adreno_lpae_lvl_idx (paBase430, 2u, &l430);
+            const uint32_t l0Al430 = adreno_lpae_lvl_idx (aliasBase430, 0u, &l430);
+            const uint32_t l1Al430 = adreno_lpae_lvl_idx (aliasBase430, 1u, &l430);
+            const uint32_t l2Al430 = adreno_lpae_lvl_idx (aliasBase430, 2u, &l430);
+            const uint32_t l0Io430 = adreno_lpae_lvl_idx (iovaBlock430, 0u, &l430);
+            const uint32_t l1Io430 = adreno_lpae_lvl_idx (iovaBlock430, 1u, &l430);
+            const uint32_t l2Io430 = adreno_lpae_lvl_idx (iovaBlock430, 2u, &l430);
+            const uint64_t paRoot430 = tblPa430 + (uint64_t) (4u * 4096u);
+            const uint64_t paL1_430 = tblPa430 + (uint64_t) (5u * 4096u);
+            const uint64_t paL2a430 = tblPa430 + (uint64_t) (6u * 4096u);
+            const uint64_t paL2b430 = tblPa430 + (uint64_t) (7u * 4096u);
+            const uint64_t paL2c430 = tblPa430 + (uint64_t) (8u * 4096u);
+            volatile uint64_t *tbl430 = (volatile uint64_t *) &s430Blob[4u * 4096u];
+            for (uint32_t i = 0u; i < 6u * 512u; ++i) tbl430[i] = 0ull;
+            volatile uint64_t *l1_430 = (volatile uint64_t *) &s430Blob[5u * 4096u];
+            volatile uint64_t *l2a430 = (volatile uint64_t *) &s430Blob[6u * 4096u];
+            volatile uint64_t *l2b430 = (volatile uint64_t *) &s430Blob[7u * 4096u];
+            volatile uint64_t *l2c430 = (volatile uint64_t *) &s430Blob[8u * 4096u];
+            tbl430[l0Pa430] = adreno_lpae_table_pte (paL1_430);
+            if (l0Al430 == l0Pa430) tbl430[l0Io430] = tbl430[l0Pa430];
+            else tbl430[l0Io430] = adreno_lpae_table_pte (paL1_430);
+            l1_430[l1Pa430] = adreno_lpae_table_pte (paL2a430);
+            l2a430[l2Pa430] = adreno_lpae_leaf_pte ((uint32_t) prot430, 2u, paBase430);
+            if (l1Al430 != l1Pa430) {
+                l1_430[l1Al430] = adreno_lpae_table_pte (paL2b430);
+                l2b430[l2Al430] = adreno_lpae_leaf_pte ((uint32_t) prot430, 2u, paBase430);
+                if (0) {
+                    l2b430[l2Al430 + 1u] = adreno_lpae_leaf_pte ((uint32_t) prot430, 2u, paBase430 + (uint64_t) 0x200000ull);
+                    l2b430[l2Al430 + 2u] = adreno_lpae_leaf_pte ((uint32_t) prot430, 2u, paBase430 + (uint64_t) 0x400000ull);
+                    l2b430[l2Al430 + 3u] = adreno_lpae_leaf_pte ((uint32_t) prot430, 2u, paBase430 + (uint64_t) 0x600000ull);
                 }
             } else {
-                l2a427[l2Al427] = adreno_lpae_leaf_pte ((uint32_t) prot427, 2u, paBase427);
+                l2a430[l2Al430] = adreno_lpae_leaf_pte ((uint32_t) prot430, 2u, paBase430);
             }
-            if (l1Io427 != l1Pa427 && l1Io427 != l1Al427) {
-                l1_427[l1Io427] = adreno_lpae_table_pte (paL2c427);
+            if (l1Io430 != l1Pa430 && l1Io430 != l1Al430) {
+                l1_430[l1Io430] = adreno_lpae_table_pte (paL2c430);
             }
-            for (unsigned j427 = 0u; j427 < iovaLeaves427; ++j427) {
-                l2c427[l2Io427 + j427] = adreno_lpae_leaf_pte ((uint32_t) prot427, 2u,
-                                                              paBase427 + ((uint64_t) j427 << 21));
-            }
-            __asm__ volatile ("dsb sy" ::: "memory");
-            for (uintptr_t a427 = (uintptr_t) &s427Blob[0]; a427 < (uintptr_t) &s427Blob[10u * 4096u]; a427 += 64u) {
-                __asm__ volatile ("dc cvac, %0" :: "r" (a427) : "memory");
+            for (unsigned j430 = 0u; j430 < iovaLeaves430; ++j430) {
+                l2c430[l2Io430 + j430] = adreno_lpae_leaf_pte ((uint32_t) prot430, 2u,
+                                                              paBase430 + ((uint64_t) j430 << 21));
             }
             __asm__ volatile ("dsb sy" ::: "memory");
-            snprintf (r427Row, sizeof r427Row,
-                      "gmu%ub=hfi35_table mode=%u tblpa=%08x pabase=%08x alias=%08x off=%05x iova=%08x pub=%08x leaves=%u",
-                      (unsigned) mode427, (unsigned) mode427, (unsigned) tblPa427, (unsigned) paBase427,
-                      (unsigned) aliasBase427, (unsigned) off427, (unsigned) iovaTbl427, (unsigned) pubAddr427,
-                      (unsigned) iovaLeaves427);
-            IOLog ("enchilada-adreno: %s\n", r427Row);
-            snprintf (r427Row, sizeof r427Row,
-                      "gmu%uc=hfi35_walk mode=%u l0=%u/%u/%u l1=%u/%u/%u l2=%u/%u/%u d0=%llx da=%llx di=%llx",
-                      (unsigned) mode427, (unsigned) mode427, (unsigned) l0Pa427, (unsigned) l0Al427, (unsigned) l0Io427,
-                      (unsigned) l1Pa427, (unsigned) l1Al427, (unsigned) l1Io427,
-                      (unsigned) l2Pa427, (unsigned) l2Al427, (unsigned) l2Io427,
-                      (unsigned long long) tbl427[l0Pa427], (unsigned long long) l1_427[l1Al427],
-                      (unsigned long long) l2a427[l2Al427]);
-            IOLog ("enchilada-adreno: %s\n", r427Row);
-            uint32_t ias427 = 0u;
-            uint32_t oas427 = 0u;
-            uint32_t id0_427 = 0u;
-            struct adreno_iommu_id2 d427 = {};
+            for (uintptr_t a430 = (uintptr_t) &s430Blob[0]; a430 < (uintptr_t) &s430Blob[10u * 4096u]; a430 += 64u) {
+                __asm__ volatile ("dc cvac, %0" :: "r" (a430) : "memory");
+            }
+            __asm__ volatile ("dsb sy" ::: "memory");
+            snprintf (r430Row, sizeof r430Row,
+                      "gmu%ub=hfi36_table mode=%u tblpa=%08x pabase=%08x alias=%08x off=%05x iova=%08x pub=%08x leaves=%u",
+                      (unsigned) mode430, (unsigned) mode430, (unsigned) tblPa430, (unsigned) paBase430,
+                      (unsigned) aliasBase430, (unsigned) off430, (unsigned) iovaTbl430, (unsigned) pubAddr430,
+                      (unsigned) iovaLeaves430);
+            IOLog ("enchilada-adreno: %s\n", r430Row);
+            snprintf (r430Row, sizeof r430Row,
+                      "gmu%uc=hfi36_walk mode=%u l0=%u/%u/%u l1=%u/%u/%u l2=%u/%u/%u d0=%llx da=%llx di=%llx",
+                      (unsigned) mode430, (unsigned) mode430, (unsigned) l0Pa430, (unsigned) l0Al430, (unsigned) l0Io430,
+                      (unsigned) l1Pa430, (unsigned) l1Al430, (unsigned) l1Io430,
+                      (unsigned) l2Pa430, (unsigned) l2Al430, (unsigned) l2Io430,
+                      (unsigned long long) tbl430[l0Pa430], (unsigned long long) l1_430[l1Al430],
+                      (unsigned long long) l2a430[l2Al430]);
+            IOLog ("enchilada-adreno: %s\n", r430Row);
+            uint32_t ias430 = 0u;
+            uint32_t oas430 = 0u;
+            uint32_t id0_430 = 0u;
+            struct adreno_iommu_id2 d430 = {};
             {
-                const uint32_t id2w = rd32 (s427Smmu, 0x28u);
-                int ok427 = 0;
-                ias427 = (adreno_iommu_id2_decode (id2w, &d427) == 0) ? adreno_iommu_va_size (id2w, 2u, &ok427) : 0u;
-                oas427 = adreno_iommu_stage1_oas (id2w);
-                id0_427 = rd32 (s427Smmu, 0x20u);
+                const uint32_t id2w = rd32 (s430Smmu, 0x28u);
+                int ok430 = 0;
+                ias430 = (adreno_iommu_id2_decode (id2w, &d430) == 0) ? adreno_iommu_va_size (id2w, 2u, &ok430) : 0u;
+                oas430 = adreno_iommu_stage1_oas (id2w);
+                id0_430 = rd32 (s430Smmu, 0x20u);
             }
-            struct adreno_smmu_ctx_params p427;
-            p427.cbndx = cbndx427; p427.asid = 0u; p427.ttbr = paRoot427;
-            p427.ias = (ias427 >= 32u) ? ias427 : 36u;
-            p427.oas = (oas427 >= 32u) ? oas427 : 36u;
-            p427.coherent_walk = adreno_iommu_coherent_walk (id0_427, 0u);
-            p427.ttbr1 = 0u; p427.aarch64 = 1u; p427.vmid16 = 0u; p427.vmid = 0u;
-            struct adreno_smmu_ctx_write plan427[12];
-            struct adreno_install_write abs427[12];
-            uint32_t nplan427 = 0u, nabs427 = 0u;
-            const int plan427rc = adreno_smmu_ctx_plan (&p427, plan427, 12u, &nplan427);
-            int eae427 = 0;
-            for (uint32_t k427 = 0u; k427 < nplan427; ++k427) {
-                if (plan427[k427].gr1 == 0u && plan427[k427].offset == 0x0030u) {
-                    plan427[k427].value = (uint32_t) (plan427[k427].value | 0x80000000u);
-                    eae427 = 1;
+            struct adreno_smmu_ctx_params p430;
+            p430.cbndx = cbndx430; p430.asid = 0u; p430.ttbr = paRoot430;
+            p430.ias = (ias430 >= 32u) ? ias430 : 36u;
+            p430.oas = (oas430 >= 32u) ? oas430 : 36u;
+            p430.coherent_walk = adreno_iommu_coherent_walk (id0_430, 0u);
+            p430.ttbr1 = 0u; p430.aarch64 = 1u; p430.vmid16 = 0u; p430.vmid = 0u;
+            struct adreno_smmu_ctx_write plan430[12];
+            struct adreno_install_write abs430[12];
+            uint32_t nplan430 = 0u, nabs430 = 0u;
+            const int plan430rc = adreno_smmu_ctx_plan (&p430, plan430, 12u, &nplan430);
+            int eae430 = 0;
+            for (uint32_t k430 = 0u; k430 < nplan430; ++k430) {
+                if (plan430[k430].gr1 == 0u && plan430[k430].offset == 0x0030u) {
+                    plan430[k430].value = (uint32_t) (plan430[k430].value | 0x80000000u);
+                    eae430 = 1;
                 }
             }
-            const uint32_t abs427rc = adreno_install_absolute (&geo427, cbndx427, plan427, nplan427, abs427, 12u, &nabs427);
-            snprintf (r427Row, sizeof r427Row,
-                      "gmu%ud=hfi35_cbplan mode=%u plan=%d n=%u abs=%u nab=%u cbndx=%u cbbase=%04x ttbr=%08x eae=%d ias=%u oas=%u",
-                      (unsigned) mode427, (unsigned) mode427, plan427rc, (unsigned) nplan427, (unsigned) abs427rc,
-                      (unsigned) nabs427, (unsigned) cbndx427, (unsigned) cbBase427, (unsigned) paRoot427,
-                      eae427, (unsigned) ias427, (unsigned) oas427);
-            IOLog ("enchilada-adreno: %s\n", r427Row);
-            if (plan427rc != 0 || abs427rc != 0u) { gDone = true; return; }
-            for (uint32_t k427 = 0u; k427 < nabs427; ++k427) {
-                const uintptr_t r427frame = (abs427[k427].gr1 != 0u)
-                    ? static_cast<uintptr_t>(s427Smmu) + (static_cast<uintptr_t>(1u) << geo427.pgshift)
-                    : static_cast<uintptr_t>(s427Smmu);
-                volatile uint32_t *rw427 = (volatile uint32_t *) (r427frame + static_cast<uintptr_t>(abs427[k427].offset));
-                rw427[0] = abs427[k427].value;
-                if (abs427[k427].is_64bit) rw427[1] = abs427[k427].value_hi;
+            const uint32_t abs430rc = adreno_install_absolute (&geo430, cbndx430, plan430, nplan430, abs430, 12u, &nabs430);
+            snprintf (r430Row, sizeof r430Row,
+                      "gmu%ud=hfi36_cbplan mode=%u plan=%d n=%u abs=%u nab=%u cbndx=%u cbbase=%04x ttbr=%08x eae=%d ias=%u oas=%u",
+                      (unsigned) mode430, (unsigned) mode430, plan430rc, (unsigned) nplan430, (unsigned) abs430rc,
+                      (unsigned) nabs430, (unsigned) cbndx430, (unsigned) cbBase430, (unsigned) paRoot430,
+                      eae430, (unsigned) ias430, (unsigned) oas430);
+            IOLog ("enchilada-adreno: %s\n", r430Row);
+            if (plan430rc != 0 || abs430rc != 0u) { gDone = true; return; }
+            for (uint32_t k430 = 0u; k430 < nabs430; ++k430) {
+                const uintptr_t r430frame = (abs430[k430].gr1 != 0u)
+                    ? static_cast<uintptr_t>(s430Smmu) + (static_cast<uintptr_t>(1u) << geo430.pgshift)
+                    : static_cast<uintptr_t>(s430Smmu);
+                volatile uint32_t *rw430 = (volatile uint32_t *) (r430frame + static_cast<uintptr_t>(abs430[k430].offset));
+                rw430[0] = abs430[k430].value;
+                if (abs430[k430].is_64bit) rw430[1] = abs430[k430].value_hi;
             }
             __asm__ volatile ("dsb sy" ::: "memory");
-            volatile uint32_t *smr427 = (volatile uint32_t *) (static_cast<uintptr_t>(s427Smmu) + 0x800u);
-            volatile uint32_t *s2cr427 = (volatile uint32_t *) (static_cast<uintptr_t>(s427Smmu) + 0xc00u);
-            smr427[0] = (uint32_t) (0x80000000u | 4u);
-            s2cr427[0] = (uint32_t) cbndx427;
+            volatile uint32_t *smr430 = (volatile uint32_t *) (static_cast<uintptr_t>(s430Smmu) + 0x800u);
+            volatile uint32_t *s2cr430 = (volatile uint32_t *) (static_cast<uintptr_t>(s430Smmu) + 0xc00u);
+            smr430[0] = (uint32_t) (0x80000000u | 4u);
+            s2cr430[0] = (uint32_t) (((uint32_t) s2crType430 << 16) | (uint32_t) cbndx430);
             __asm__ volatile ("dsb sy" ::: "memory");
-            volatile uint32_t *fsr427 = (volatile uint32_t *) (static_cast<uintptr_t>(s427Smmu) + cbBase427 + 0x58u);
-            fsr427[0] = 0xffffffffu;
+            volatile uint32_t *fsr430 = (volatile uint32_t *) (static_cast<uintptr_t>(s430Smmu) + cbBase430 + 0x58u);
+            fsr430[0] = 0xffffffffu;
             __asm__ volatile ("dsb sy" ::: "memory");
-            *(volatile uint32_t *) (static_cast<uintptr_t>(s427Smmu) + 0x68u) = 1u;
-            *(volatile uint32_t *) (static_cast<uintptr_t>(s427Smmu) + 0x70u) = 1u;
+            *(volatile uint32_t *) (static_cast<uintptr_t>(s430Smmu) + 0x68u) = 1u;
+            *(volatile uint32_t *) (static_cast<uintptr_t>(s430Smmu) + 0x70u) = 1u;
             __asm__ volatile ("dsb sy" ::: "memory");
-            uint32_t tlbiStat427 = 0u;
+            uint32_t tlbiStat430 = 0u;
             for (uint32_t i = 0u; i < 20000u; ++i) {
-                tlbiStat427 = rd32 (s427Smmu, 0x74u);
-                if ((tlbiStat427 & 1u) == 0u) break;
+                tlbiStat430 = rd32 (s430Smmu, 0x74u);
+                if ((tlbiStat430 & 1u) == 0u) break;
                 IODelay (1u);
             }
-            const uint32_t t0l427 = rd32 (s427Smmu, cbBase427 + 0x20u);
-            const uint32_t t0h427 = rd32 (s427Smmu, cbBase427 + 0x24u);
-            const uint32_t sct427 = rd32 (s427Smmu, cbBase427 + 0x00u);
-            const uint32_t tcr427 = rd32 (s427Smmu, cbBase427 + 0x30u);
-            const uint32_t bar427 = rd32 (static_cast<uintptr_t>(s427Smmu) + (static_cast<uintptr_t>(1u) << geo427.pgshift), 0x000u);
-            snprintf (r427Row, sizeof r427Row,
-                      "gmu%ue=hfi35_cb mode=%u wrote=%u ttbr0=%08x/%08x sctlr=%08x tcr=%08x cbar=%08x tstat=%08x",
-                      (unsigned) mode427, (unsigned) mode427, (unsigned) nabs427, (unsigned) t0l427, (unsigned) t0h427,
-                      (unsigned) sct427, (unsigned) tcr427, (unsigned) bar427, (unsigned) tlbiStat427);
-            IOLog ("enchilada-adreno: %s\n", r427Row);
-            snprintf (r427Row, sizeof r427Row,
-                      "gmu%uf=hfi35_glob mode=%u scr0=%08x smr0=%08x s2cr0=%08x smr5=%08x s2cr5=%08x gfsr=%08x gfsynr1=%08x",
-                      (unsigned) mode427, (unsigned) mode427, (unsigned) rd32 (s427Smmu, 0x0u),
-                      (unsigned) rd32 (s427Smmu, 0x800u), (unsigned) rd32 (s427Smmu, 0xc00u),
-                      (unsigned) rd32 (s427Smmu, 0x814u), (unsigned) rd32 (s427Smmu, 0xc14u),
-                      (unsigned) rd32 (s427Smmu, 0x48u), (unsigned) rd32 (s427Smmu, 0x54u));
-            IOLog ("enchilada-adreno: %s\n", r427Row);
-            uint32_t parPa427 = 0u;
-            uint32_t parFar427 = 0u;
-            uint32_t parAl427 = 0u;
-            uint32_t parIo427 = 0u;
-            uint32_t atsr427 = 0u;
-            if (atExtra427 != 0) {
-                volatile uint32_t *at427 = (volatile uint32_t *) (static_cast<uintptr_t>(s427Smmu) + cbBase427 + 0x800u);
-                const uint32_t atAddrs[4] = { (uint32_t) tblPa427, (uint32_t) (tblPa427 & 0x7fffffffull),
-                                             (uint32_t) aliasBase427, (uint32_t) iovaTbl427 };
-                for (unsigned ai = 0u; ai < 4u; ++ai) {
-                    at427[0] = atAddrs[ai];
+            const uint32_t t0l430 = rd32 (s430Smmu, cbBase430 + 0x20u);
+            const uint32_t t0h430 = rd32 (s430Smmu, cbBase430 + 0x24u);
+            const uint32_t sct430 = rd32 (s430Smmu, cbBase430 + 0x00u);
+            const uint32_t tcr430 = rd32 (s430Smmu, cbBase430 + 0x30u);
+            const uint32_t bar430 = rd32 (static_cast<uintptr_t>(s430Smmu) + (static_cast<uintptr_t>(1u) << geo430.pgshift), 0x000u);
+            snprintf (r430Row, sizeof r430Row,
+                      "gmu%ue=hfi36_cb mode=%u wrote=%u ttbr0=%08x/%08x sctlr=%08x tcr=%08x cbar=%08x tstat=%08x",
+                      (unsigned) mode430, (unsigned) mode430, (unsigned) nabs430, (unsigned) t0l430, (unsigned) t0h430,
+                      (unsigned) sct430, (unsigned) tcr430, (unsigned) bar430, (unsigned) tlbiStat430);
+            IOLog ("enchilada-adreno: %s\n", r430Row);
+            snprintf (r430Row, sizeof r430Row,
+                      "gmu%uf=hfi36_glob mode=%u scr0=%08x smr0=%08x s2cr0=%08x smr5=%08x s2cr5=%08x gfsr=%08x gfsynr1=%08x",
+                      (unsigned) mode430, (unsigned) mode430, (unsigned) rd32 (s430Smmu, 0x0u),
+                      (unsigned) rd32 (s430Smmu, 0x800u), (unsigned) rd32 (s430Smmu, 0xc00u),
+                      (unsigned) rd32 (s430Smmu, 0x814u), (unsigned) rd32 (s430Smmu, 0xc14u),
+                      (unsigned) rd32 (s430Smmu, 0x48u), (unsigned) rd32 (s430Smmu, 0x54u));
+            IOLog ("enchilada-adreno: %s\n", r430Row);
+            uint32_t parPa430 = 0u;
+            uint32_t parAl430 = 0u;
+            uint32_t parIo430 = 0u;
+            uint32_t atsr430 = 0u;
+            {
+                volatile uint32_t *at430 = (volatile uint32_t *) (static_cast<uintptr_t>(s430Smmu) + cbBase430 + 0x800u);
+                const uint32_t atAddrs[3] = { (uint32_t) tblPa430, (uint32_t) aliasBase430, (uint32_t) iovaTbl430 };
+                for (unsigned ai = 0u; ai < 3u; ++ai) {
+                    at430[0] = atAddrs[ai];
                     __asm__ volatile ("dsb sy" ::: "memory");
                     for (uint32_t i = 0u; i < 20000u; ++i) {
-                        atsr427 = rd32 (s427Smmu, cbBase427 + 0x8f0u);
-                        if ((atsr427 & 1u) != 0u) break;
+                        atsr430 = rd32 (s430Smmu, cbBase430 + 0x8f0u);
+                        if ((atsr430 & 1u) != 0u) break;
                         IODelay (1u);
                     }
-                    const uint32_t par = rd32 (s427Smmu, cbBase427 + 0x50u);
-                    if (ai == 0u) parPa427 = par;
-                    else if (ai == 1u) parFar427 = par;
-                    else if (ai == 2u) parAl427 = par;
-                    else parIo427 = par;
+                    const uint32_t par = rd32 (s430Smmu, cbBase430 + 0x50u);
+                    if (ai == 0u) parPa430 = par;
+                    else if (ai == 1u) parAl430 = par;
+                    else parIo430 = par;
                 }
             }
-            snprintf (r427Row, sizeof r427Row,
-                      "gmu%ug=hfi35_at mode=%u par_pa=%08x par_far=%08x par_alias=%08x par_iova=%08x atsr=%08x",
-                      (unsigned) mode427, (unsigned) mode427, (unsigned) parPa427, (unsigned) parFar427,
-                      (unsigned) parAl427, (unsigned) parIo427, (unsigned) atsr427);
-            IOLog ("enchilada-adreno: %s\n", r427Row);
-            if (fullInit427 != 0) g427[ADRENO_GMU_BOOT_V1_GENERAL_7] = 1u;
+            snprintf (r430Row, sizeof r430Row,
+                      "gmu%ug=hfi36_at mode=%u par_pa=%08x par_alias=%08x par_iova=%08x atsr=%08x",
+                      (unsigned) mode430, (unsigned) mode430, (unsigned) parPa430, (unsigned) parAl430,
+                      (unsigned) parIo430, (unsigned) atsr430);
+            IOLog ("enchilada-adreno: %s\n", r430Row);
+            if (fullInit430 != 0) g430[ADRENO_GMU_BOOT_V1_GENERAL_7] = 1u;
             for (unsigned wi = 0u; wi < kAdrenoGmuImageWords; ++wi) {
-                g427[kAdrenoGmuItcmWord + wi] = adreno_gmu_image[wi];
+                g430[kAdrenoGmuItcmWord + wi] = adreno_gmu_image[wi];
                 if ((wi & 0xffu) == 0xffu) __asm__ volatile ("dsb sy" ::: "memory");
             }
             __asm__ volatile ("dsb sy" ::: "memory");
-            g427[ADRENO_GMU_BOOT_V1_CM3_FW_INIT_RESULT] = 0u;
-            g427[ADRENO_GMU_BOOT_V1_CM3_BOOT_CONFIG] = ADRENO_GMU_BOOT_V1_CM3_BOOT_CONFIG_VALUE;
-            if (fullInit427 != 0) {
-                g427[ADRENO_GMU_BOOT_V1_HFI_QTBL_ADDR] = (uint32_t) pubAddr427;
-                g427[ADRENO_GMU_BOOT_V1_HFI_QTBL_INFO] = 1u;
-                g427[ADRENO_GMU_BOOT_V1_AHB_FENCE_RANGE_0] = (uint32_t) 0x802800a0u;
-                g427[ADRENO_GMU_BOOT_V1_CM3_CFG] = ADRENO_GMU_BOOT_V1_CM3_CFG_VALUE;
-                g427[ADRENO_GMU_BOOT_V1_HFI_SFR_ADDR] = (uint32_t) 0x06030100u;
-                g427[ADRENO_GMU_BOOT_V1_PWR_COL_CP_MSG] = (uint32_t) (pubAddr427 + 3u * (uint64_t) ADRENO_HFI_V1_PAGE_BYTES);
-                g427[ADRENO_GMU_BOOT_V1_PWR_COL_CP_RESP] = 0u;
-                g427[ADRENO_GMU_BOOT_V1_SYS_BUS_CONFIG] = 1u;
-                g427[ADRENO_GMU_BOOT_V1_ICACHE_CONFIG] = 1u;
-                g427[ADRENO_GMU_BOOT_V1_DCACHE_CONFIG] = 1u;
-                g427[ADRENO_GMU_BOOT_V1_PWR_COL_INTER_FRAME_CTRL] = (uint32_t) 0x09c40400u;
-                g427[ADRENO_GMU_BOOT_V1_AO_HOST_INTERRUPT_MASK] = (uint32_t) 0xffffffd6u;
-                g427[ADRENO_GMU_BOOT_V1_GMU2HOST_INTR_MASK] = (uint32_t) 0xff7fffffu;
+            g430[ADRENO_GMU_BOOT_V1_CM3_FW_INIT_RESULT] = 0u;
+            g430[ADRENO_GMU_BOOT_V1_CM3_BOOT_CONFIG] = ADRENO_GMU_BOOT_V1_CM3_BOOT_CONFIG_VALUE;
+            if (fullInit430 != 0) {
+                g430[ADRENO_GMU_BOOT_V1_HFI_QTBL_ADDR] = (uint32_t) pubAddr430;
+                g430[ADRENO_GMU_BOOT_V1_HFI_QTBL_INFO] = 1u;
+                g430[ADRENO_GMU_BOOT_V1_AHB_FENCE_RANGE_0] = (uint32_t) 0x802800a0u;
+                g430[ADRENO_GMU_BOOT_V1_CM3_CFG] = ADRENO_GMU_BOOT_V1_CM3_CFG_VALUE;
+                g430[ADRENO_GMU_BOOT_V1_HFI_SFR_ADDR] = (uint32_t) 0x06030100u;
+                g430[ADRENO_GMU_BOOT_V1_PWR_COL_CP_MSG] = (uint32_t) (pubAddr430 + 3u * (uint64_t) ADRENO_HFI_V1_PAGE_BYTES);
+                g430[ADRENO_GMU_BOOT_V1_PWR_COL_CP_RESP] = 0u;
+                g430[ADRENO_GMU_BOOT_V1_SYS_BUS_CONFIG] = 1u;
+                g430[ADRENO_GMU_BOOT_V1_ICACHE_CONFIG] = 1u;
+                g430[ADRENO_GMU_BOOT_V1_DCACHE_CONFIG] = 1u;
+                g430[ADRENO_GMU_BOOT_V1_PWR_COL_INTER_FRAME_CTRL] = (uint32_t) 0x09c40400u;
+                g430[ADRENO_GMU_BOOT_V1_AO_HOST_INTERRUPT_MASK] = (uint32_t) 0xffffffd6u;
+                g430[ADRENO_GMU_BOOT_V1_GMU2HOST_INTR_MASK] = (uint32_t) 0xff7fffffu;
                 __asm__ volatile ("dsb sy" ::: "memory");
                 IODelay (1u);
-                g427[ADRENO_GMU_BOOT_V1_CM3_SYSRESET] = 1u;
+                g430[ADRENO_GMU_BOOT_V1_CM3_SYSRESET] = 1u;
                 __asm__ volatile ("dsb sy" ::: "memory");
                 IODelay (1u);
             }
-            g427[ADRENO_GMU_BOOT_V1_CM3_SYSRESET] = 0u;
+            g430[ADRENO_GMU_BOOT_V1_CM3_SYSRESET] = 0u;
             __asm__ volatile ("dsb sy" ::: "memory");
-            uint32_t fwNow427 = 0u;
+            uint32_t fwNow430 = 0u;
             for (uint32_t i = 0u; i < 20000u; ++i) {
-                fwNow427 = g427[ADRENO_GMU_BOOT_V1_CM3_FW_INIT_RESULT];
-                if (fwNow427 == 0xbabefaceu) break;
+                fwNow430 = g430[ADRENO_GMU_BOOT_V1_CM3_FW_INIT_RESULT];
+                if (fwNow430 == 0xbabefaceu) break;
                 IODelay (1u);
             }
-            uint32_t sptp427 = 0u;
-            if (fullInit427 != 0) {
-                g427[ADRENO_GMU_BOOT_V1_SPTPRAC_POWER_CONTROL] = ADRENO_GMU_BOOT_V1_SPTPRAC_ON_VALUE;
+            uint32_t sptp430 = 0u;
+            if (fullInit430 != 0) {
+                g430[ADRENO_GMU_BOOT_V1_SPTPRAC_POWER_CONTROL] = ADRENO_GMU_BOOT_V1_SPTPRAC_ON_VALUE;
                 __asm__ volatile ("dsb sy" ::: "memory");
                 for (uint32_t i = 0u; i < 200u; ++i) {
-                    sptp427 = g427[ADRENO_GMU_BOOT_V1_SPTPRAC_PWR_CLK_STATUS];
-                    if ((sptp427 & ADRENO_GMU_BOOT_V1_SPTPRAC_CLK_MASK) == ADRENO_GMU_BOOT_V1_SPTPRAC_CLK_PATTERN) break;
+                    sptp430 = g430[ADRENO_GMU_BOOT_V1_SPTPRAC_PWR_CLK_STATUS];
+                    if ((sptp430 & ADRENO_GMU_BOOT_V1_SPTPRAC_CLK_MASK) == ADRENO_GMU_BOOT_V1_SPTPRAC_CLK_PATTERN) break;
                     IODelay (1u);
                 }
             }
-            snprintf (r427Row, sizeof r427Row,
-                      "gmu%uh=hfi35_gmuinit mode=%u fw=%08x fence=%08x cm3cfg=%08x sfr=%08x cpmsg=%08x aostat=%08x sptp=%08x",
-                      (unsigned) mode427, (unsigned) mode427, (unsigned) fwNow427,
-                      (unsigned) g427[ADRENO_GMU_BOOT_V1_AHB_FENCE_RANGE_0],
-                      (unsigned) g427[ADRENO_GMU_BOOT_V1_CM3_CFG],
-                      (unsigned) g427[ADRENO_GMU_BOOT_V1_HFI_SFR_ADDR],
-                      (unsigned) g427[ADRENO_GMU_BOOT_V1_PWR_COL_CP_MSG],
-                      (unsigned) g427[ADRENO_GMU_BOOT_V1_AO_HOST_INTERRUPT_STATUS],
-                      (unsigned) sptp427);
-            IOLog ("enchilada-adreno: %s\n", r427Row);
-            if (fullInit427 == 0) {
-                g427[ADRENO_GMU_BOOT_V1_HFI_QTBL_ADDR] = (uint32_t) pubAddr427;
-                g427[ADRENO_GMU_BOOT_V1_HFI_QTBL_INFO] = 1u;
-                g427[ADRENO_GMU_BOOT_V1_PWR_COL_CP_MSG] = (uint32_t) (pubAddr427 + 3u * (uint64_t) ADRENO_HFI_V1_PAGE_BYTES);
-                g427[ADRENO_GMU_BOOT_V1_GMU2HOST_INTR_MASK] = (uint32_t) 0xff7fffffu;
+            snprintf (r430Row, sizeof r430Row,
+                      "gmu%uh=hfi36_gmuinit mode=%u fw=%08x fence=%08x cm3cfg=%08x sfr=%08x cpmsg=%08x aostat=%08x sptp=%08x",
+                      (unsigned) mode430, (unsigned) mode430, (unsigned) fwNow430,
+                      (unsigned) g430[ADRENO_GMU_BOOT_V1_AHB_FENCE_RANGE_0],
+                      (unsigned) g430[ADRENO_GMU_BOOT_V1_CM3_CFG],
+                      (unsigned) g430[ADRENO_GMU_BOOT_V1_HFI_SFR_ADDR],
+                      (unsigned) g430[ADRENO_GMU_BOOT_V1_PWR_COL_CP_MSG],
+                      (unsigned) g430[ADRENO_GMU_BOOT_V1_AO_HOST_INTERRUPT_STATUS],
+                      (unsigned) sptp430);
+            IOLog ("enchilada-adreno: %s\n", r430Row);
+            if (fullInit430 == 0) {
+                g430[ADRENO_GMU_BOOT_V1_HFI_QTBL_ADDR] = (uint32_t) pubAddr430;
+                g430[ADRENO_GMU_BOOT_V1_HFI_QTBL_INFO] = 1u;
+                g430[ADRENO_GMU_BOOT_V1_PWR_COL_CP_MSG] = (uint32_t) (pubAddr430 + 3u * (uint64_t) ADRENO_HFI_V1_PAGE_BYTES);
+                g430[ADRENO_GMU_BOOT_V1_GMU2HOST_INTR_MASK] = (uint32_t) 0xff7fffffu;
                 __asm__ volatile ("dsb sy" ::: "memory");
             }
-            snprintf (r427Row, sizeof r427Row,
-                      "gmu%ui=hfi35_pub mode=%u pa=%08x qtbl=%08x qi=%08x mask=%08x preinfo=%08x preaostat=%08x",
-                      (unsigned) mode427, (unsigned) mode427, (unsigned) pubAddr427,
-                      (unsigned) g427[ADRENO_GMU_BOOT_V1_HFI_QTBL_ADDR],
-                      (unsigned) g427[ADRENO_GMU_BOOT_V1_HFI_QTBL_INFO],
-                      (unsigned) g427[ADRENO_GMU_BOOT_V1_GMU2HOST_INTR_MASK],
-                      (unsigned) g427[ADRENO_GMU_BOOT_V1_GMU2HOST_INTR_INFO],
-                      (unsigned) g427[ADRENO_GMU_BOOT_V1_AO_HOST_INTERRUPT_STATUS]);
-            IOLog ("enchilada-adreno: %s\n", r427Row);
-            const uint32_t fsrPre427 = rd32 (s427Smmu, cbBase427 + 0x58u);
-            const uint32_t ctlPre427 = g427[ADRENO_GMU_BOOT_V1_HFI_CTRL_STATUS];
-            const uint32_t farPre427 = rd32 (s427Smmu, cbBase427 + 0x60u);
-            uint32_t ctl427 = 0u;
+            snprintf (r430Row, sizeof r430Row,
+                      "gmu%ui=hfi36_pub mode=%u pa=%08x qtbl=%08x qi=%08x mask=%08x preinfo=%08x preaostat=%08x",
+                      (unsigned) mode430, (unsigned) mode430, (unsigned) pubAddr430,
+                      (unsigned) g430[ADRENO_GMU_BOOT_V1_HFI_QTBL_ADDR],
+                      (unsigned) g430[ADRENO_GMU_BOOT_V1_HFI_QTBL_INFO],
+                      (unsigned) g430[ADRENO_GMU_BOOT_V1_GMU2HOST_INTR_MASK],
+                      (unsigned) g430[ADRENO_GMU_BOOT_V1_GMU2HOST_INTR_INFO],
+                      (unsigned) g430[ADRENO_GMU_BOOT_V1_AO_HOST_INTERRUPT_STATUS]);
+            IOLog ("enchilada-adreno: %s\n", r430Row);
+            const uint32_t fsrPre430 = rd32 (s430Smmu, cbBase430 + 0x58u);
+            const uint32_t ctlPre430 = g430[ADRENO_GMU_BOOT_V1_HFI_CTRL_STATUS];
+            const uint32_t farPre430 = rd32 (s430Smmu, cbBase430 + 0x60u);
+            uint32_t ctl430 = 0u;
             uint32_t bit0409 = 0u;
-            uint32_t polls427 = 0u;
-            if (walkOff427 != 0) {
-                volatile uint32_t *sctlrOff427 = (volatile uint32_t *) (static_cast<uintptr_t>(s427Smmu) + cbBase427 + 0x00u);
-                sctlrOff427[0] = (uint32_t) (sct427 & ~1u);
+            uint32_t polls430 = 0u;
+            if (walkOff430 != 0) {
+                volatile uint32_t *sctlrOff430 = (volatile uint32_t *) (static_cast<uintptr_t>(s430Smmu) + cbBase430 + 0x00u);
+                sctlrOff430[0] = (uint32_t) (sct430 & ~1u);
                 __asm__ volatile ("dsb sy" ::: "memory");
             }
-            if (initOn427 != 0) {
-                if (maskAll427 != 0) {
-                    g427[ADRENO_GMU_BOOT_V1_AO_HOST_INTERRUPT_MASK] = 0xffffffffu;
-                    g427[ADRENO_GMU_BOOT_V1_GMU2HOST_INTR_MASK] = 0xffffffffu;
+            if (initOn430 != 0) {
+                if (maskAll430 != 0) {
+                    g430[ADRENO_GMU_BOOT_V1_AO_HOST_INTERRUPT_MASK] = 0xffffffffu;
+                    g430[ADRENO_GMU_BOOT_V1_GMU2HOST_INTR_MASK] = 0xffffffffu;
                     __asm__ volatile ("dsb sy" ::: "memory");
                 }
-                g427[ADRENO_GMU_BOOT_V1_HFI_CTRL_INIT] = 1u;
+                g430[ADRENO_GMU_BOOT_V1_HFI_CTRL_INIT] = 1u;
                 __asm__ volatile ("dsb sy" ::: "memory");
-                for (uint32_t i = 0u; i < pollMax427; ++i) {
-                    ++polls427;
-                    ctl427 = g427[ADRENO_GMU_BOOT_V1_HFI_CTRL_STATUS];
-                    bit0409 = (ctl427 & 1u);
+                for (uint32_t i = 0u; i < pollMax430; ++i) {
+                    ++polls430;
+                    ctl430 = g430[ADRENO_GMU_BOOT_V1_HFI_CTRL_STATUS];
+                    bit0409 = (ctl430 & 1u);
                     if (bit0409) break;
                     IODelay (1u);
                 }
             } else {
                 IODelay (200u);
-                ctl427 = g427[ADRENO_GMU_BOOT_V1_HFI_CTRL_STATUS];
-                bit0409 = (ctl427 & 1u);
+                ctl430 = g430[ADRENO_GMU_BOOT_V1_HFI_CTRL_STATUS];
+                bit0409 = (ctl430 & 1u);
             }
             IODelay (20u);
             __asm__ volatile ("dsb sy" ::: "memory");
-            snprintf (r427Row, sizeof r427Row,
-                      "gmu%uj=hfi35_init mode=%u ctl=%08x bit0=%u polls=%u info=%08x aostat=%08x smr=%08x s2cr=%08x fsrpre=%08x farpre=%08x ctlpre=%08x",
-                      (unsigned) mode427, (unsigned) mode427, (unsigned) ctl427, (unsigned) bit0409, (unsigned) polls427,
-                      (unsigned) g427[ADRENO_GMU_BOOT_V1_GMU2HOST_INTR_INFO],
-                      (unsigned) g427[ADRENO_GMU_BOOT_V1_AO_HOST_INTERRUPT_STATUS],
-                      (unsigned) rd32 (s427Smmu, 0x800u), (unsigned) rd32 (s427Smmu, 0xc00u),
-                      (unsigned) fsrPre427, (unsigned) farPre427, (unsigned) ctlPre427);
-            IOLog ("enchilada-adreno: %s\n", r427Row);
-            snprintf (r427Row, sizeof r427Row,
-                      "gmu%uk=hfi35_late mode=%u fsr=%08x far=%08x fsynr0=%08x par=%08x info=%08x",
-                      (unsigned) mode427, (unsigned) mode427,
-                      (unsigned) rd32 (s427Smmu, cbBase427 + 0x58u),
-                      (unsigned) rd32 (s427Smmu, cbBase427 + 0x60u),
-                      (unsigned) rd32 (s427Smmu, cbBase427 + 0x68u),
-                      (unsigned) rd32 (s427Smmu, cbBase427 + 0x50u),
-                      (unsigned) g427[ADRENO_GMU_BOOT_V1_GMU2HOST_INTR_INFO]);
-            IOLog ("enchilada-adreno: %s\n", r427Row);
-            snprintf (r427Row, sizeof r427Row,
-                      "gmu%ul=hfi35_gfault mode=%u gfsar=%08x gfsr=%08x synr0=%08x synr1=%08x synr2=%08x",
-                      (unsigned) mode427, (unsigned) mode427,
-                      (unsigned) rd32 (s427Smmu, 0x40u), (unsigned) rd32 (s427Smmu, 0x48u),
-                      (unsigned) rd32 (s427Smmu, 0x50u), (unsigned) rd32 (s427Smmu, 0x54u),
-                      (unsigned) rd32 (s427Smmu, 0x58u));
-            IOLog ("enchilada-adreno: %s\n", r427Row);
+            snprintf (r430Row, sizeof r430Row,
+                      "gmu%uj=hfi36_init mode=%u ctl=%08x bit0=%u polls=%u info=%08x aostat=%08x smr=%08x s2cr=%08x fsrpre=%08x farpre=%08x ctlpre=%08x",
+                      (unsigned) mode430, (unsigned) mode430, (unsigned) ctl430, (unsigned) bit0409, (unsigned) polls430,
+                      (unsigned) g430[ADRENO_GMU_BOOT_V1_GMU2HOST_INTR_INFO],
+                      (unsigned) g430[ADRENO_GMU_BOOT_V1_AO_HOST_INTERRUPT_STATUS],
+                      (unsigned) rd32 (s430Smmu, 0x800u), (unsigned) rd32 (s430Smmu, 0xc00u),
+                      (unsigned) fsrPre430, (unsigned) farPre430, (unsigned) ctlPre430);
+            IOLog ("enchilada-adreno: %s\n", r430Row);
+            snprintf (r430Row, sizeof r430Row,
+                      "gmu%uk=hfi36_late mode=%u fsr=%08x far=%08x fsynr0=%08x par=%08x info=%08x",
+                      (unsigned) mode430, (unsigned) mode430,
+                      (unsigned) rd32 (s430Smmu, cbBase430 + 0x58u),
+                      (unsigned) rd32 (s430Smmu, cbBase430 + 0x60u),
+                      (unsigned) rd32 (s430Smmu, cbBase430 + 0x68u),
+                      (unsigned) rd32 (s430Smmu, cbBase430 + 0x50u),
+                      (unsigned) g430[ADRENO_GMU_BOOT_V1_GMU2HOST_INTR_INFO]);
+            IOLog ("enchilada-adreno: %s\n", r430Row);
+            snprintf (r430Row, sizeof r430Row,
+                      "gmu%ul=hfi36_gfault mode=%u gfsar=%08x gfsr=%08x synr0=%08x synr1=%08x synr2=%08x",
+                      (unsigned) mode430, (unsigned) mode430,
+                      (unsigned) rd32 (s430Smmu, 0x40u), (unsigned) rd32 (s430Smmu, 0x48u),
+                      (unsigned) rd32 (s430Smmu, 0x50u), (unsigned) rd32 (s430Smmu, 0x54u),
+                      (unsigned) rd32 (s430Smmu, 0x58u));
+            IOLog ("enchilada-adreno: %s\n", r430Row);
             gDone = true;
             return;
         }
