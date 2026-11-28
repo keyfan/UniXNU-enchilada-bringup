@@ -10933,3 +10933,41 @@ R364 的 433（RSCC + PDC 全序列）死在日志落盘前，434（只 RSCC）�
 ### 175.2 遗留
 
 - `AHB_FENCE_RANGE_0` / `HFI_SFR_ADDR` / `PWR_COL_CP_MSG` 读回 0（R346）仍无解释；R358 已排除「GCC 时钟没开」，R365 排除了 PDC。剩余候选：这些寄存器只在 CM3 固件运行后才可写（写保护由 GMU 内部状态机控制）。
+
+
+## 一百七十六、R366：OOB boot-slumber 握手若放在固件加载之前，CM3 根本不启动
+
+R365 关掉 PDC 路线后，唯一没试过的上游动作就是 `a6xx_gmu_gfx_rail_on()` 里的 **OOB boot-slumber 握手**：
+`BOOT_SLUMBER_OPTION (0x23f8)=0` → `HOST2GMU_INTR_SET (0x5194)=1<<22` → 轮询 `GMU2HOST_INTR_INFO (0x5192)` bit30 → `GMU2HOST_INTR_CLR (0x5191)=1<<30`。
+R332 当年的「门铃」写的是 `HOST2GMU_INTR_SET=1`（bit0），位号完全错了。
+
+R366 三键（`enchilada-hfi39`，key 439..441）：439 = OOB + 发布 IOVA + INIT；440 = OOB + 发布 IOVA（第二路）；441 = 对照（无 OOB，发布 PA）。
+
+| 键 | OOB | 发布 | `CM3_FW_INIT_RESULT` | OOB ack/info | 结果 |
+|---|---|---|---|---|---|
+| 439 | 有（在 FW 加载前） | IOVA `0x600fd000` | **`00000000`** | `ack=0 info=00000000` | **活但 CM3 没启动** |
+| 441 | 无 | PA `0xa82fd000` | `babeface` | — | 活，`fsr=00000402 far=282fd000` |
+
+键 439 的完整行（14 行全出，窗口新鲜）：
+```
+gmu439a=hfi39_setup mode=439 cx=80001fe0 cx_on=1 geom=0 pgshift=12 cb_base=8000 numcb=5 smmu=1 ... initon=1
+gmu439b=hfi39_table mode=439 tblpa=a82fd000 pabase=a8200000 alias=28200000 off=fd000 iova=600fd000 pub=600fd000 leaves=8
+gmu439e=hfi39_cb mode=439 wrote=9 ttbr0=a8301000/00000000 sctlr=00001067 tcr=80803510 cbar=0001f300 tstat=00000000
+gmu439g=hfi39_at mode=439 par_pa=a82fdb80 par_alias=a8200b80 par_iova=a82fdb80 atsr=00000000
+gmu439o=hfi39_oob mode=439 oobmode=1 votes=0 ack=0 info=00000000
+gmu439h=hfi39_gmuinit mode=439 fw=00000000 fence=00000000 cm3cfg=00004052 sfr=00000000 cpmsg=00000000
+gmu439i=hfi39_pub mode=439 pa=600fd000 qtbl=600fd000 qi=00000001 mask=ff7fffff preinfo=00800000
+gmu439j=hfi39_init mode=439 ctl=00000000 bit0=0 polls=200 info=00800000
+gmu439k=hfi39_late mode=439 fsr=00000400 far=00000000 fsynr0=00000000 par=a82fdb80 info=00800000
+```
+
+### 176.1 判决
+
+1. **OOB 握手放在固件加载之前会让 CM3 完全不启动**：`fw=00000000`（对照 441 是 `babeface`）。写 `BOOT_SLUMBER_OPTION=0` / `HOST2GMU_INTR_SET=1<<22` 相当于把还没装载固件的 CM3 按进 boot-slumber，之后 `CM3_SYSRESET` 释放也拉不起来。
+2. **握手本身没有被应答**：`ack=0`、`info=00000000` —— 200 拍内 `GMU2HOST_INTR_INFO` bit30 从未置起。
+3. **附带确认**：439 发布的是 IOVA（`pub=600fd000`），而 CM3 没启动时**完全没有 fault**（`fsr=00000400 far=00000000`）、整机也没死 ⇒ 再次证明「致死的是固件去读」，不是 SMMU 映射或 IOVA 值本身。
+4. 因此下一步必须把同一个握手**移到 `FW_INIT_RESULT==0xbabeface` 之后、`HFI_CTRL_INIT` 之前**再试（R367）。
+
+### 176.2 遗留
+
+- 439 这一键因生成器 bug 实际发布的是 IOVA 而不是设计中的 PA（`pubIova442 = (mode442==442)?1:0` 的旧写法残留），但因 CM3 未启动，这个偏差不影响「OOB 位置」的结论；R367 已改成 `pubIova442 = (mode442==443u)?1:0` 并重新编号为 442/443/444。
