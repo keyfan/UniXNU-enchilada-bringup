@@ -10971,3 +10971,34 @@ gmu439k=hfi39_late mode=439 fsr=00000400 far=00000000 fsynr0=00000000 par=a82fdb
 ### 176.2 遗留
 
 - 439 这一键因生成器 bug 实际发布的是 IOVA 而不是设计中的 PA（`pubIova442 = (mode442==442)?1:0` 的旧写法残留），但因 CM3 未启动，这个偏差不影响「OOB 位置」的结论；R367 已改成 `pubIova442 = (mode442==443u)?1:0` 并重新编号为 442/443/444。
+
+
+## 一百七十七、R367：把 OOB 握手移到固件启动之后 —— 表不再被读（连 IOVA 都不死），但 CM3_FAULT 自己被拉起
+
+R366 证明 OOB 握手放在固件加载前会把 CM3 按死（`fw=00000000`）。R367（`enchilada-hfi40`，key 442..444）把同一握手移到 `CM3_FW_INIT_RESULT==0xbabeface` 之后、`HFI_CTRL_INIT` 之前：
+
+| 键 | OOB | 发布 | `fw` | `preinfo`（INIT 前 `GMU2HOST_INTR_INFO`） | `fsr` / `far`（INIT 后） | 存活 |
+|---|---|---|---|---|---|---|
+| 442 | 有 | PA `0xa82fd000` | `babeface` | **`00800000`** | **`00000400` / `00000000`** | 是 |
+| 443 | 有 | IOVA `0x600fd000` | `babeface` | **`00800000`** | **`00000400` / `00000000`** | **是** |
+| 444 | 无 | PA `0xa82fd000` | `babeface` | `00000000` | `00000402` / `282fd000` | 是 |
+
+关键行（443）：
+```
+gmu443o=hfi40_oob mode=443 oobmode=2 votes=1 ack=0 info=00800000
+gmu443h=hfi40_gmuinit mode=443 fw=babeface fence=00000000 cm3cfg=00004052 sfr=00000000 cpmsg=00000000
+gmu443i=hfi40_pub mode=443 pa=600fd000 qtbl=600fd000 qi=00000001 mask=ff7fffff preinfo=00800000
+gmu443j=hfi40_init mode=443 ctl=00000000 bit0=0 polls=200 info=00800000
+gmu443k=hfi40_late mode=443 fsr=00000400 far=00000000 fsynr0=00000000 par=a82fdb80 info=00800000
+```
+
+### 177.1 判决
+
+1. **握手确实生效了（在「让 CM3 不再读表」这个意义上）**：442/443 的 `fsr` 都是 `0x400`（无 fault）、`far=0`；连**发布 IOVA 的 443 都活了下来** —— 这是历轮第一次 IOVA + INIT 不死。⇒ 「IOVA 致死」的完整链条就是「CM3 在 INIT 后读表 → SMMU fault → 固件崩」，握手把这条链掐断了。
+2. **但握手自己会拉起 `CM3_FAULT`**：442/443 的 `preinfo` 在 INIT 之前就已经是 `00800000`（bit23），而对照 444 是 `00000000`。⇒ **`HOST2GMU_INTR_SET = 1<<22`（或 `BOOT_SLUMBER_OPTION=0`）本身被固件当成故障**，ACK（bit30）始终为 0。
+3. `HFI_CTRL_STATUS` bit0 仍为 0（`ctl=00000000`）——CM3 被按进了一个「不读表、也不干活」的状态。
+4. 所以下一步是把这两个写（`BOOT_SLUMBER_OPTION=0` 与 `HOST2GMU_INTR_SET=1<<22`）拆开，并试「清掉已锁存的 `GMU2HOST_INTR_INFO` 再 INIT」：R368（`enchilada-hfi41`，key 445..447）——445 = 只清锁存故障 + PA + INIT，446 = 只写 `BOOT_SLUMBER_OPTION=0` + INIT，447 = 只写门铃 bit22 + INIT。
+
+### 177.2 附注
+
+- 443 的 `votes=1` 只是 setup 行的旧字段（R366 生成器的 `oobVotes` 残留），实际没有写 `GX_VOTE_IDX/MX_VOTE_IDX`（stage-6 门禁要求这两个寄存器只能出现在三处既有语句里）。

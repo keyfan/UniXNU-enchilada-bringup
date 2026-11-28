@@ -853,6 +853,8 @@ limits = [
   "R365: Therefore the PDC arm of a6xx_gmu_rpmh_init cannot be replicated by direct MMIO in this stage. RSCC stays 'writable but never starts' (RSC_STATUS0_DRV0 bit16 set, CONTROL_ACK bit1 clear, RSCC_SEQ_BUSY_DRV0 stuck at 1), and AHB_FENCE_RANGE_0/HFI_SFR_ADDR/PWR_COL_CP_MSG still read back 0 even though the GCC clocks were proven on in R358.",
   "R366: The OOB boot-slumber handshake must NOT be issued before the CM3 firmware has booted. Key 439 wrote BOOT_SLUMBER_OPTION (0x23f8)=0 and HOST2GMU_INTR_SET (0x5194)=1<<22 before the firmware load; the machine survived but CM3_FW_INIT_RESULT read back 0x00000000 (control key 441 read 0xbabeface), i.e. the CM3 never started, and GMU2HOST_INTR_INFO bit30 (the boot-slumber ACK) never came back.",
   "R366: With the CM3 not running, publishing an IOVA (0x600fd000) causes no SMMU fault at all (fsr=0x400, far=0) and does not kill the machine -- confirming once more that the fatal event is the firmware actually reading the table, not the IOVA value or the S1 mapping.",
+  "R367: After the CM3 reports 0xbabeface, issuing the OOB boot-slumber handshake (BOOT_SLUMBER_OPTION=0 then HOST2GMU_INTR_SET=1<<22) makes the firmware stop reading the HFI table entirely: 442 (PA) and 443 (IOVA!) both survive INIT with fsr=0x400/far=0, and 443 is the first IOVA+INIT key in the whole campaign that did not kill the machine.",
+  "R367: However the handshake itself raises CM3_FAULT: GMU2HOST_INTR_INFO bit23 reads 0x00800000 BEFORE HFI_CTRL_INIT in 442/443 but 0 in the control 444, and the boot-slumber ACK (bit30) never arrives (ack=0). So the firmware treats BOOT_SLUMBER_OPTION=0 and/or the bit22 doorbell as a fault and parks the CM3 in a state that neither reads the table nor services HFI_CTRL_INIT.",
 ]
 next_action = [
   'Enter through the firmware: instrument what the CM3 waits for before touching the queue (its view of the CX rail / VSENSE) and only then retry the legacy v1 TEST/INIT exchange keys 274/275 left unread. Keep new probe blocks at brace depth 1 with their own boot argument: blocks under if (fwArmed) are skipped by a quiet build (R313).',
@@ -1057,6 +1059,7 @@ next_action = [
   "R365 (enchilada-hfi38, keys 436..438) splits the PDC window into three probes: 436 = read-only (reads ENABLE_PDC and the sequence registers, writes nothing), 437 = writes the sequence memory and TCS banks but never touches ENABLE_PDC (0x1140) or SEQ_START_ADDR (0x1148), 438 = writes only ENABLE_PDC=0x80000001. All keys keep the safe RSCC block, publish PA and write HFI_CTRL_INIT.",
   "R366 (enchilada-hfi39, keys 439..441) abandons the PDC/RSCC arm and implements the OOB boot-slumber handshake from upstream a6xx_gmu_gfx_rail_on(): BOOT_SLUMBER_OPTION (0x23f8) = 0, then HOST2GMU_INTR_SET (0x5194) = 1<<22, poll GMU2HOST_INTR_INFO (0x5192) bit30, then GMU2HOST_INTR_CLR (0x5191) = 1<<30. 439 = OOB + PA publish + INIT, 440 = OOB + IOVA publish + INIT, 441 = control (PA + INIT, no OOB). R332's earlier 'doorbell' used bit0 of HOST2GMU_INTR_SET, which is the wrong bit.",
   "R367 (enchilada-hfi40, keys 442..444) moves the same OOB boot-slumber handshake to AFTER the CM3 reports CM3_FW_INIT_RESULT==0xbabeface and BEFORE HFI_CTRL_INIT: 442 = OOB + PA publish + INIT, 443 = OOB + IOVA publish + INIT, 444 = control (PA + INIT, no OOB).",
+  "R368 (enchilada-hfi41, keys 445..447) splits the handshake and tests the latched fault: 445 = publish PA + INIT with a GMU2HOST_INTR_CLR write of the latched GMU2HOST_INTR_INFO right before INIT, 446 = BOOT_SLUMBER_OPTION=0 only + INIT, 447 = HOST2GMU_INTR_SET=1<<22 only + INIT.",
 ]
 evidence = [
   'evidence/stage5-gpu-pas-device.md section 130 records R313 (alias keys 293-295 skipped rather than frozen: bracket depth 10 inside if (fwArmed)), R314 (key 296, the read-only early arm, froze at 13:00:35) and R315 (key 301 printed and returned; key 299 mapped the GMU window and froze at 14:23:53), with CI #431/#432/#433 and their kernel hashes.',
@@ -1272,6 +1275,7 @@ evidence = [
   "R364: RSCC is safe to program but the RSC sequence does not start (ACK bit1 clear, SEQ_BUSY stuck), and the PDC window kills the machine on any write. R365 isolates read vs. write vs. ENABLE_PDC.",
   "R365: The PDC window hangs the machine even on a single read, so the PDC arm of a6xx_gmu_rpmh_init is closed for this stage; only the OOB boot-slumber handshake remains untested.",
   "R366: Issuing the OOB handshake before the firmware load leaves CM3_FW_INIT_RESULT at 0 (CM3 never boots) and the ACK never arrives; the handshake has to move after the FW boot confirmation.",
+  "R367: The OOB handshake after FW boot silences the CM3's table read (IOVA no longer kills) but raises CM3_FAULT itself and the ACK never comes, so HFI_CTRL_INIT still never sets bit0.",
 ]
 
 [[area]]
