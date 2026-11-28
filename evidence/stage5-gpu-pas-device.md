@@ -10909,3 +10909,27 @@ PDC seq 在 `0x0b480000`），三键都发布 PA 并写 `HFI_CTRL_INIT`：
 3. 结合 R363：现在的完整因果链是「INIT → CM3 读 HFI 表 → S1 拒绝（PA 发布）→ CM3_FAULT」；一旦读成功
    （IOVA / BYPASS），CM3 继续往下走并碰上一块没点亮的硬件 → 整机挂。R365 要做的就是**把 PDC 窗口
    拆开写**，先判断「读它」是否安全，再判断「哪一笔写」是杀手。
+
+
+## 一百七十五、R365：PDC 窗口连一次读都挂机 —— PDC 路线关闭
+
+R364 的 433（RSCC + PDC 全序列）死在日志落盘前，434（只 RSCC）活但 RSC 序列没启动。为把「PDC 写序列」与「PDC 使能」分开，R365 做了三键（`enchilada-hfi38`，key 436..438）：
+
+| 键 | pdcMode | 动作 | 结果 |
+|---|---|---|---|
+| 436 | 3 | 只读 PDC（RSCC 照写，不写 TCS、不写 ENABLE_PDC） | **死** |
+| 437 | 4 | 写 TCS/SEQ 序列，但不写 ENABLE_PDC | 未跑（436 已判定） |
+| 438 | 5 | 只写 ENABLE_PDC | 未跑（436 已判定） |
+
+键 436 上机：`CAME BACK after 32 s`，但窗口 sha 仍为 `a835de0cba5c2c53569ac40f4a23d273223c0ce2db306946ee07681745fc0924`（= R364 键 434 的旧窗口，陈旧），只有 `rc=0 GPUCC=…` 与 `stage2=cx-down-gmu-not-mapped` 两行，**没有任何 `gmu436*` 行**。
+
+### 175.1 判决
+
+1. **`0x0b280000`（PDC）这个窗口在本机完全不可访问**：连一次 `((volatile uint32_t *) s436Pdc)[0x1140]` 读都让内核在日志落盘前死。不是写坏了某个寄存器，而是**访问即挂**。
+2. 这与 R364 的 433 死、434 活完全一致：433 里唯一触及 PDC 窗口的就是那批 TCS/SEQ 写。
+3. **PDC 路线关闭**。上游 `a6xx_gmu_rpmh_init` 依赖 PDC 窗口（`reg-names = "gmu_pdc"`），我们在当前阶段既没有把该窗口所在电源域点亮的手段（GDSC/GCC 侧已证明无缺），也没有 RPMh 通信通道，直接 MMIO 复制不可行。
+4. RSCC 侧仍是「可写但不启动」：434 的 `rsc=01010006 ack=00000001 busy=00000001 en=00000000` —— `GMU_RSCC_CONTROL_ACK` bit1 未置、`RSCC_SEQ_BUSY_DRV0` 仍为 1，上游此处会报 "GPU RSC sequence stuck while waking up the GPU"。
+
+### 175.2 遗留
+
+- `AHB_FENCE_RANGE_0` / `HFI_SFR_ADDR` / `PWR_COL_CP_MSG` 读回 0（R346）仍无解释；R358 已排除「GCC 时钟没开」，R365 排除了 PDC。剩余候选：这些寄存器只在 CM3 固件运行后才可写（写保护由 GMU 内部状态机控制）。
