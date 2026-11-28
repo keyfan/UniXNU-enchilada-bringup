@@ -10834,3 +10834,27 @@ R360 的判断是「SID 3 走默认 `SMR1`/`S2CR1`（CBNDX 5 不存在）」。R
 `aliasBase = 0x28200000`，R362 用 `CB_ATS1PR` **直接翻译那个正在报 fault 的精确地址**：如果 AT 也失败，
 说明我们的 alias 页表在 `0x282fd000` 这一页确实有洞（此前只测了块首）；如果 AT 成功，则 fault 不是来自
 我们这张 S1 表，要往 SMMU 的 stage-2 或事务属性上找。
+
+## 一百七十二、R362：`0x282fd000` 这个**正在报 fault 的地址**，AT 翻译是成功的
+
+R361 之后唯一没被检验的一环是：`fsr/far` 指向 `pub & 0x7fffffff = 0x282fd000`，而此前 AT 只验证过
+`aliasBase = 0x28200000`（块首）。R362 把 AT 探针扩成四笔，直接翻译 `pub`、`pub & 0x7fffffff`、
+`aliasBase`、`iovaTbl`：
+
+| 键 | 动作 | 结果 | PAR 读数 |
+|---|---|---|---|
+| 427 | PA 发布 + 四笔 AT + INIT | **活**，13 行全出 | `par_pa=a82fdb80`、**`par_far=a82fdb80`**、`par_alias=a8200b80`、`par_iova=a82fdb80`、`atsr=00000000` |
+
+判决：
+
+1. **`0x282fd000`（就是 FAR 里报的那个地址）经 `CB_ATS1PR` 翻译完全成功**，结果是 `0xa82fd000 + 0xb80`，
+   与 `pub` 的翻译逐字节相同。⇒ **我们的 S1 页表在那个地址上没有洞，fault 不可能来自「表没建好」。**
+2. 同一键在 INIT 之后仍然得到 `fsr=00000402`、`far=282fd000`、`fsynr0=00000021`、`info=00800000`
+   （CM3_FAULT）。⇒ **「S1 表正确」与「CB 报 stage-? fault」同时成立**，说明问题不在页表内容，而在
+   **这条流被 CB 用哪种翻译方式处理**。
+3. `CB_ATS1PR` 是「stage-1、物理地址」的软件自译，它**不经过 stage-2**。因此最自然的解释是：这条流的
+   实际访问在 CB0 上走的是 **stage-2**（我们从未编程 `CB_S2TTB0`/`VTCR`），于是 S1 表再对也照样 fault，
+   而 AT 因为绕开 stage-2 所以成功。`fsr=0x402` 的 `FORMAT=GENMASK(10,9)=0b10` 也与 stage-2 类 fault 相符。
+4. 顺着第 3 条，R363 直接改 `S2CR0` 的 **TYPE** 字段：历轮一直写 `S2CR0 = cbndx`，即 `TYPE = 0`；
+   R363 写 `S2CR0 = 0x00010000 | cbndx`（`TYPE = 1`，stage-1 翻译 + stage-2 旁路），看 fault 是否消失。
+   （R340 已证明 `S2CR0` 的写是生效的：写 `0x00020000`（TYPE=2 FAULT）会立刻死机。）
