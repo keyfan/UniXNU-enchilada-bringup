@@ -10858,3 +10858,27 @@ R361 之后唯一没被检验的一环是：`fsr/far` 指向 `pub & 0x7fffffff =
 4. 顺着第 3 条，R363 直接改 `S2CR0` 的 **TYPE** 字段：历轮一直写 `S2CR0 = cbndx`，即 `TYPE = 0`；
    R363 写 `S2CR0 = 0x00010000 | cbndx`（`TYPE = 1`，stage-1 翻译 + stage-2 旁路），看 fault 是否消失。
    （R340 已证明 `S2CR0` 的写是生效的：写 `0x00020000`（TYPE=2 FAULT）会立刻死机。）
+
+## 一百七十三、R363：`S2CR0.TYPE=1`（bypass）会死，`TYPE=0` 是唯一稳定的配置
+
+R362 之后怀疑真实访问走了 stage-2。R363 直接改 `S2CR0` 的 TYPE 字段（历轮一直是 `S2CR0 = cbndx`，即
+TYPE=0）：
+
+| 键 | `S2CR0` | INIT | 结果 |
+|---|---|---|---|
+| 430 | `0x00010000 | cbndx`（TYPE=1） | 写 | **死**（窗口停在 427 的 sha） |
+| 431 | TYPE=1 + 完整上游 init | 写 | 未跑（430 已判死） |
+| 432 | `cbndx`（TYPE=0，历轮对照） | 写 | **活**，13 行全出，`fsr=00000402 far=282fd000 fsynr0=00000021 info=00800000` |
+
+判决：
+
+1. **TYPE=1 是致命的**。按 `arm-smmu.h` 的 `enum arm_smmu_s2cr_type`，TYPE=1 是 **BYPASS**（不做翻译）。
+   于是 CM3 那笔读（31 位地址 `0x282fd000`）直接落到物理 `0x282fd000` —— 一片我们完全不知道内容的
+   DRAM；固件读到「看似合法」的垃圾后继续往下走，整机挂。这与 R348–R355 的「读成功即死」完全一致。
+2. **TYPE=0 是唯一能让设备活下来的配置**，代价是 CM3 的读被 S1 翻译挡下并报 `fsr=0x402`。也就是说：
+   在「读成功之后固件要碰的硬件」被点亮之前，我们无法既让固件通过 HFI 读表、又让机器活着。
+3. 结合 R346/R358：`AHB_FENCE_RANGE_0`、`HFI_SFR_ADDR`、`PWR_COL_CP_MSG` 写进去读回 0，而
+   `CM3_CFG` 正常；GCC 侧 `gpu_cfg_ahb`/`snoc_dvm` 本来就是开着的。⇒ 下一个要补的不是时钟，而是
+   **PDC/RSCC（RPMh 电源域序列）**：上游 `a6xx_gmu_rpmh_init` 在 `a6xx_gmu_fw_start` 之前用
+   `0x0b280000`（PDC）与 `0x0b480000`（PDC seq）两个窗口写了整套 TCS/序列内存，我们一轮都没做过。
+   R364 照抄这套序列再 INIT。
