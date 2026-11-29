@@ -861,6 +861,8 @@ limits = [
   "R369: Taken with R349 (SCTLR.M=0 passthrough also dies) and R363 (S2CR0.TYPE=1 BYPASS also dies), the dichotomy is now fully stable: any configuration where the CM3's read SUCCEEDS ends in death; any configuration where it FAULTS survives but HFI never starts. The death therefore happens just after a successful read, on the AHB-wrapper / PWR_COL / RPMh path whose registers (AHB_FENCE_RANGE_0, HFI_SFR_ADDR, PWR_COL_CP_MSG) all read back 0.",
   "R370: Writing GPUCC_GX_GDSCR (0x0509100c) bit0=0 is safe and does take effect (0x00222001 -> 0x08222000), but the GX domain never powers on: GX_STATUS (0x05091010) bit31 (PWR_ON) stays 0 through 200000 polls and bit16 (GX_ON) never sets. The GX rail is owned by RPMh/RSC/PDC, so a bare GDSCR write can only request it, not deliver the power.",
   "R370: IOVA publishing + GX request + HFI_CTRL_INIT (key 452) still dies before the log window is flushed (window sha stays at key 451's a7322e60). Together with R364 (RSCC sequence never acks) and R365 (the PDC window hangs on any read), this makes the power-domain path (RPMh -> RSC -> PDC) the single remaining gap: the firmware reads the HFI table, then tries to bring up the GPU, and there is no power path to do it.",
+  "R371: The GR1 frame base is 0x1000, not 0x8000. Reading 0x8000+0x00 returns the CB0 SCTLR value (0x1067) that was written last, and with CBAR programmed there the ATS1PR probe faults (PAR=0x20000001) with CB_FSR=0x00000200 (FORMAT=0b01, configuration fault). The original 0x1000 frame is the one that reads back 0x0001f300 and gives atsr=0 / par=0xa82fdb80, so it is correct.",
+  "R371: Re-reading FSR.FORMAT: 0b01 is a configuration fault (measured), therefore 0b10 is 'stage-1 fault with stage-2 bypassed', not a stage-2 fault. CB0 has been doing normal stage-1 translation all along; the open question is why its walker fails at 0x282fd000 while ATS1PR on the same address succeeds. Candidates: ASID (SCTLR.S1_ASIDPNE=1, sctlr=0x1067), VMID (CBAR.VMID=0), security state, or the firmware using the TTBR1 side.",
 ]
 next_action = [
   'Enter through the firmware: instrument what the CM3 waits for before touching the queue (its view of the CX rail / VSENSE) and only then retry the legacy v1 TEST/INIT exchange keys 274/275 left unread. Keep new probe blocks at brace depth 1 with their own boot argument: blocks under if (fwArmed) are skipped by a quiet build (R313).',
@@ -1069,6 +1071,7 @@ next_action = [
   "R369 (enchilada-hfi42, keys 448..450) publishes IOVA with a full 16 MiB mapping and varies only the HFI table shape: 448 = num_queues=0 and active_queues=0 (table size 24), 449 = num_queues=2 but active_queues=0, 450 = a normal table (control, expected to die like key 409). This asks whether the post-read death happens when the firmware starts touching the queues.",
   "R370 will probe the AHB-wrapper hypothesis in layers: read only 0x23000+0x04 (RSC_STATUS0) and 0x9305 (AO_HOST_INTERRUPT_STATUS), then write 0x9311 (AHB_FENCE_RANGE_0) alone and read it back immediately, to tell a write loss from a read-port mismatch.",
   "R371 has two options: (A) keep pushing GX from the AP side -- program the GX CLAMP_IO (0x1508) and AON reset sequence plus the GX AHB clocks; or (B) turn the post-read death into a controlled probe -- make the queue pages read-only or all-zero in the IOVA mapping, to see whether the firmware dies on its first write (write path) instead of on the GPU bring-up.",
+  "R372 will revert the GR1 frame to 0x1000 and attack the walker-vs-AT contradiction from the transaction side: read CB_FSYNR1 (0x6c), try TTBR0/TTBR1 aliasing (TCR.EPD1), and vary CBAR.VMID/ASID to see which attribute makes the CM3's stage-1 walk differ from the ATS1PR probe.",
 ]
 evidence = [
   'evidence/stage5-gpu-pas-device.md section 130 records R313 (alias keys 293-295 skipped rather than frozen: bracket depth 10 inside if (fwArmed)), R314 (key 296, the read-only early arm, froze at 13:00:35) and R315 (key 301 printed and returned; key 299 mapped the GMU window and froze at 14:23:53), with CI #431/#432/#433 and their kernel hashes.',
@@ -1288,6 +1291,7 @@ evidence = [
   "R368: The bit22 doorbell is rejected by the firmware as a fault (CM3_FAULT), BOOT_SLUMBER_OPTION=0 is harmless and clearing the latched interrupt does nothing; the OOB handshake route is closed.",
   "R369: All three table shapes die identically right after the CM3 reads the table; the post-read death is independent of queue count and table length.",
   "R370: The GX domain cannot be powered from the AP side; the power-domain path (RPMh/RSC/PDC) is the only remaining blocker for a successful HFI start.",
+  "R371: The GR1 frame hypothesis is refuted -- 0x8000 aliases the CB0 SCTLR and breaks the context (configuration fault, key 454 dies). The original 0x1000 frame stays.",
 ]
 
 [[area]]

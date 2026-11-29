@@ -11067,3 +11067,23 @@ R369 证明「只要 CM3 读表成功，固件随后必死」。R370（`enchilad
 下一步（R371）有两条可选路线：
 - A. 继续在 AP 侧硬点 GX：补 `GPUCC_GX_GDSCR` 的 CLAMP_IO（`0x1508`）与 AON reset 序列，并尝试用 `GPUCC_GX_CXO`/`GX_GMU` 时钟把 GX 的 AHB 桥打通；
 - B. 换一个不需要 GX 的验证目标：把「固件读表成功」这件事本身变成可控——例如在 IOVA 表里把队列页换成**只读**或**全零页**，看固件是否在写响应时挂死（若挂在写，则说明是写通路而非 GX）。
+
+
+## 一百八十一、R371：GR1 帧基址的假设被否定 —— CBAR 就在 0x1000，0x8000 是 CB0 自己的 SCTLR
+
+R370 之后我做了一个源码层面的推论：历轮把 GR1 帧写成 `smmu + (1 << pgshift)`（= `0x1000`），而上游 `ARM_SMMU_CB(s,n) = (s)->numpage + (n)` 给出的 CB0 基址是 `0x8000`，于是怀疑 CBAR/CBA2R 写错了地方、CB 一直停在硬件默认的 stage-2 模式（这正好能解释 `fsr=0x402` 的 FORMAT=2）。R371（`enchilada-hfi44`，key 454..456）就把帧基址改成 `geo.cb_base`（`0x8000`），并同时读回新旧两个地址：
+
+| 键 | 配置 | 结果 |
+|---|---|---|
+| 456 | PA 发布、**不写 INIT**（只做配置与读回） | 活 —— 但 `cbar=00001067 cbarold=00000000`、`par_pa=20000001 par_alias=20000001 par_iova=20000001`、`fsr=00000200` |
+| 454 | PA 发布 + INIT（新帧） | **死**（窗口仍是 R370 键 451 的 `a7322e60…`，无 `gmu454*`） |
+
+### 181.1 判决：假设被否定，原写法是对的
+
+1. **`0x8000 + 0x00` 是 CB0 自己的 `CB_SCTLR`**，不是 GR1 的 `CBAR0`。证据：456 在 `0x8000` 读回 `0x00001067` —— 正是我们刚写进去的 SCTLR 值（九笔写入里 SCTLR 最后写，把同址的 CBAR 覆盖了）；而旧的 `0x1000` 读回 `0x00000000`（本轮没往那儿写）。
+2. **AT 立刻变成 fault**：`PAR = 0x20000001`（bit0=1 ⇒ translation fault），`CB_FSR = 0x00000200`（FORMAT=`0b01` = **configuration fault**）。也就是说把 GR1 写到 `0x8000` 直接破坏了上下文配置 —— 这同时**反证了原写法（`0x1000`）是正确的**：历轮 `cbar=0001f300`、`atsr=0`、`par=0xa82fdb80` 全都自洽。
+3. 454 死于 `INIT` 之后（而且是 configuration fault 而不是 translation fault）⇒ **configuration fault 会挂机，translation fault 不会**。这给「读成功即死」的二分补了一条边界：**只有"读成功让固件继续跑"才挂机；读失败（translation fault）是安全的**。
+
+### 181.2 由此收回的一个错误结论
+
+此前把 `fsr=0x402` 的 FORMAT=`0b10` 一律解释成「stage-2 translation fault」。既然 FORMAT=`0b01` 实测就是 configuration fault，那么按 ARM SMMU-500 的编码，**FORMAT=`0b10` 应当读作「stage-1 fault，stage-2 被旁路」**，而不是 stage-2 fault。CBAR 的 TYPE=1（`S1_TRANS_S2_BYPASS`）与这个解释完全一致 —— 也就是说，**CB0 一直在正常地做 stage-1 翻译，只是它对 `0x282fd000` 的遍历失败了**，而 AT 对同一地址却成功。这个矛盾（walker 失败 / AT 成功）才是下一轮要打的点，候选原因是事务侧属性：ASID（`SCTLR.S1_ASIDPNE=1`，sctlr=`0x1067`）、VMID（CBAR.VMID=0）、安全状态，或固件用的是 `TTBR1` 那一支（`TCR.EPD1`）。
