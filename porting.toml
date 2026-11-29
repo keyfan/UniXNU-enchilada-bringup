@@ -859,6 +859,8 @@ limits = [
   "R368: Clearing the latched GMU2HOST_INTR_INFO (key 445) does not help: CM3_FAULT is raised again by HFI_CTRL_INIT itself, because the underlying chain (INIT -> CM3 reads the table -> SMMU fault) is still there. The upstream OOB boot-slumber handshake (a6xx_gmu_oob_bits, legacy-only {set 22, ack 30}) is therefore closed as a route for this firmware.",
   "R369: The HFI table shape is irrelevant. With IOVA publishing and a full 16 MiB mapping, 448 (num_queues=0, active_queues=0, table size 24), 449 (num_queues=2, active_queues=0) and 450 (a normal table) all die before the log window is flushed -- the window sha stays e17a9bbb (key 447's window) and no gmu44x rows appear. So the death is not caused by the firmware touching the queues.",
   "R369: Taken with R349 (SCTLR.M=0 passthrough also dies) and R363 (S2CR0.TYPE=1 BYPASS also dies), the dichotomy is now fully stable: any configuration where the CM3's read SUCCEEDS ends in death; any configuration where it FAULTS survives but HFI never starts. The death therefore happens just after a successful read, on the AHB-wrapper / PWR_COL / RPMh path whose registers (AHB_FENCE_RANGE_0, HFI_SFR_ADDR, PWR_COL_CP_MSG) all read back 0.",
+  "R370: Writing GPUCC_GX_GDSCR (0x0509100c) bit0=0 is safe and does take effect (0x00222001 -> 0x08222000), but the GX domain never powers on: GX_STATUS (0x05091010) bit31 (PWR_ON) stays 0 through 200000 polls and bit16 (GX_ON) never sets. The GX rail is owned by RPMh/RSC/PDC, so a bare GDSCR write can only request it, not deliver the power.",
+  "R370: IOVA publishing + GX request + HFI_CTRL_INIT (key 452) still dies before the log window is flushed (window sha stays at key 451's a7322e60). Together with R364 (RSCC sequence never acks) and R365 (the PDC window hangs on any read), this makes the power-domain path (RPMh -> RSC -> PDC) the single remaining gap: the firmware reads the HFI table, then tries to bring up the GPU, and there is no power path to do it.",
 ]
 next_action = [
   'Enter through the firmware: instrument what the CM3 waits for before touching the queue (its view of the CX rail / VSENSE) and only then retry the legacy v1 TEST/INIT exchange keys 274/275 left unread. Keep new probe blocks at brace depth 1 with their own boot argument: blocks under if (fwArmed) are skipped by a quiet build (R313).',
@@ -1066,6 +1068,7 @@ next_action = [
   "R368 (enchilada-hfi41, keys 445..447) splits the handshake and tests the latched fault: 445 = publish PA + INIT with a GMU2HOST_INTR_CLR write of the latched GMU2HOST_INTR_INFO right before INIT, 446 = BOOT_SLUMBER_OPTION=0 only + INIT, 447 = HOST2GMU_INTR_SET=1<<22 only + INIT.",
   "R369 (enchilada-hfi42, keys 448..450) publishes IOVA with a full 16 MiB mapping and varies only the HFI table shape: 448 = num_queues=0 and active_queues=0 (table size 24), 449 = num_queues=2 but active_queues=0, 450 = a normal table (control, expected to die like key 409). This asks whether the post-read death happens when the firmware starts touching the queues.",
   "R370 will probe the AHB-wrapper hypothesis in layers: read only 0x23000+0x04 (RSC_STATUS0) and 0x9305 (AO_HOST_INTERRUPT_STATUS), then write 0x9311 (AHB_FENCE_RANGE_0) alone and read it back immediately, to tell a write loss from a read-port mismatch.",
+  "R371 has two options: (A) keep pushing GX from the AP side -- program the GX CLAMP_IO (0x1508) and AON reset sequence plus the GX AHB clocks; or (B) turn the post-read death into a controlled probe -- make the queue pages read-only or all-zero in the IOVA mapping, to see whether the firmware dies on its first write (write path) instead of on the GPU bring-up.",
 ]
 evidence = [
   'evidence/stage5-gpu-pas-device.md section 130 records R313 (alias keys 293-295 skipped rather than frozen: bracket depth 10 inside if (fwArmed)), R314 (key 296, the read-only early arm, froze at 13:00:35) and R315 (key 301 printed and returned; key 299 mapped the GMU window and froze at 14:23:53), with CI #431/#432/#433 and their kernel hashes.',
@@ -1284,6 +1287,7 @@ evidence = [
   "R367: The OOB handshake after FW boot silences the CM3's table read (IOVA no longer kills) but raises CM3_FAULT itself and the ACK never comes, so HFI_CTRL_INIT still never sets bit0.",
   "R368: The bit22 doorbell is rejected by the firmware as a fault (CM3_FAULT), BOOT_SLUMBER_OPTION=0 is harmless and clearing the latched interrupt does nothing; the OOB handshake route is closed.",
   "R369: All three table shapes die identically right after the CM3 reads the table; the post-read death is independent of queue count and table length.",
+  "R370: The GX domain cannot be powered from the AP side; the power-domain path (RPMh/RSC/PDC) is the only remaining blocker for a successful HFI start.",
 ]
 
 [[area]]
