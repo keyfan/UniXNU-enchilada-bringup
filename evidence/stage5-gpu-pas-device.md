@@ -11021,3 +11021,23 @@ R367 证明 OOB 握手能让 CM3 不再读表，但握手自己会拉起 `CM3_FA
 3. **清锁存故障没有用**（445）：`CM3_FAULT` 会在 INIT 时重新产生，因为根因（INIT → CM3 读表 → SMMU fault）还在。
 4. 上游的 `a6xx_gmu_oob_bits[GMU_OOB_BOOT_SLUMBER] = {set 22, ack 30, clear 30}` 只适用于 `gmu->legacy` 分支；而且 `a6xx_gmu_notify_slumber()` 用的是 `BOOT_SLUMBER_OPTION=1`（进入 slumber）而 `a6xx_gmu_gfx_rail_on()` 用 `=0`（退出 slumber），两者语义相反、且都在 CM3 已经带固件运行时才调用 —— 与我们「刚加载完固件就发门铃」的时序不同。**OOB 握手这条路在本阶段关闭。**
 5. 于是缺口回到最原始的一条：**只要 CM3 真的把 HFI 表读成功，整机就会在后面某一步死掉；只要读失败，HFI 就起不来。** R369 用「极简表形状」（`num_queues=0` / `active_queues=0`）去问「死是不是发生在固件碰队列的时候」。
+
+
+## 一百七十九、R369：表的形状无关紧要 —— 只要 CM3 把表读成功，随后必死
+
+R368 关掉 OOB 路线后，缺口回到「CM3 读表成功即死」。R369（`enchilada-hfi42`，key 448..450）固定 IOVA 发布 + 16 MiB 映射，只改表形状：
+
+| 键 | 表形状 | 结果 |
+|---|---|---|
+| 448 | `num_queues=0`、`active_queues=0`（表长 24 B） | **死**（窗口停在 R368 键 447 的 `e17a9bbb…`，无 `gmu448*`） |
+| 449 | `num_queues=2`、`active_queues=0` | **死**（同一陈旧窗口） |
+| 450 | 正常表（`num_queues=2`、`active=2`） | **死**（同一陈旧窗口，与 R356 键 409 一致） |
+
+三键都是 `CAME BACK after 34 s` 但窗口 sha 逐字节相同且等于上一轮留下的旧窗口 ⇒ 三键都在日志落盘前死。
+
+### 179.1 判决
+
+1. **死与队列数量、表长度、active_queues 都无关**：哪怕固件只看到一张 24 字节、零队列的表，仍然在同一位置死掉。
+2. 结合 R349（`SCTLR.M=0` 直通也死）与 R363（`TYPE=1` BYPASS 也死）：**任何让 CM3 的读「成功返回数据」的配置都会死；任何让它读失败的配置都活但 HFI 起不来。** 这条二分已经非常稳定。
+3. 因此死点不在「读表」这一刻，而在**读成功之后固件立刻要做的下一件事**：最可能是它随后要走 AHB wrapper / `PWR_COL` / RPMh 那条通路，而那条通路上的寄存器（`AHB_FENCE_RANGE_0`、`HFI_SFR_ADDR`、`PWR_COL_CP_MSG`，R346 读数全 0）在本机根本没点亮，固件一碰就是不可恢复的总线错误。
+4. 下一步（R370）应当验证这个「AHB wrapper 未点亮」假设：把 `0x23000`（GMU 的 rscc/ahb 段）与 GMU 主窗口的访问行为再分层测一遍——先只读 `0x23000+0x04`（`RSC_STATUS0`）与 `0x9305`（`AO_HOST_INTERRUPT_STATUS`），再单独写 `0x9311`（`AHB_FENCE_RANGE_0`）并立刻读回，确认「写不进」到底是写丢失还是读端口错位。
