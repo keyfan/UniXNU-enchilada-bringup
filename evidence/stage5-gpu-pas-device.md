@@ -11002,3 +11002,22 @@ gmu443k=hfi40_late mode=443 fsr=00000400 far=00000000 fsynr0=00000000 par=a82fdb
 ### 177.2 附注
 
 - 443 的 `votes=1` 只是 setup 行的旧字段（R366 生成器的 `oobVotes` 残留），实际没有写 `GX_VOTE_IDX/MX_VOTE_IDX`（stage-6 门禁要求这两个寄存器只能出现在三处既有语句里）。
+
+
+## 一百七十八、R368：拉起 CM3_FAULT 的是门铃 bit22，不是 `BOOT_SLUMBER_OPTION`
+
+R367 证明 OOB 握手能让 CM3 不再读表，但握手自己会拉起 `CM3_FAULT`（`GMU2HOST_INTR_INFO` bit23）。R368（`enchilada-hfi41`，key 445..447）把两个写拆开：
+
+| 键 | 动作 | `preinfo`（INIT 前） | `fsr` / `far`（INIT 后） | 说明 |
+|---|---|---|---|---|
+| 445 | INIT 前清一次锁存的 `GMU2HOST_INTR_INFO`（写 CLR） | `00000000` | `00000402` / `282fd000` | 清锁存无效，故障照常产生 |
+| 446 | 只写 `BOOT_SLUMBER_OPTION (0x23f8)=0` | `00000000` | `00000402` / `282fd000` | 无害，行为与对照完全一致 |
+| 447 | 只写 `HOST2GMU_INTR_SET (0x5194)=1<<22` | **`00800000`** | **`00000400` / `00000000`** | **门铃自己就拉起 CM3_FAULT，并把 CM3 按停** |
+
+### 178.1 判决
+
+1. **`HOST2GMU_INTR_SET` 的 bit22 被这份固件当成错误中断**：写下去立刻置 `CM3_FAULT`（bit23），而没有等到 `BOOT_SLUMBER` 的 ACK（bit30）。之后 CM3 完全不再碰 HFI 表（`fsr=0x400 far=0`），`HFI_CTRL_STATUS` bit0 永远不置。
+2. **`BOOT_SLUMBER_OPTION=0` 单独写是无害的**（446 与对照逐字相同）。
+3. **清锁存故障没有用**（445）：`CM3_FAULT` 会在 INIT 时重新产生，因为根因（INIT → CM3 读表 → SMMU fault）还在。
+4. 上游的 `a6xx_gmu_oob_bits[GMU_OOB_BOOT_SLUMBER] = {set 22, ack 30, clear 30}` 只适用于 `gmu->legacy` 分支；而且 `a6xx_gmu_notify_slumber()` 用的是 `BOOT_SLUMBER_OPTION=1`（进入 slumber）而 `a6xx_gmu_gfx_rail_on()` 用 `=0`（退出 slumber），两者语义相反、且都在 CM3 已经带固件运行时才调用 —— 与我们「刚加载完固件就发门铃」的时序不同。**OOB 握手这条路在本阶段关闭。**
+5. 于是缺口回到最原始的一条：**只要 CM3 真的把 HFI 表读成功，整机就会在后面某一步死掉；只要读失败，HFI 就起不来。** R369 用「极简表形状」（`num_queues=0` / `active_queues=0`）去问「死是不是发生在固件碰队列的时候」。
